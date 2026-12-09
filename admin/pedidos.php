@@ -27,7 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if (!is_string($clave) || !isset($_SESSION["clavePedido"]) || !hash_equals($_SESSION["clavePedido"], $clave)) {
                 throw new InvalidArgumentException("El formulario ya se procesó o caducó. Vuelva a abrirlo.");
             }
-            $idPedido = registrarPedido($conexion, $_POST, $metodosPago);
+            $idPedido = registrarPedido($conexion, array_merge($_POST, ["responsableId" => (int) $_SESSION["userId"]]), $metodosPago);
             registrarActividad($conexion, "Pedidos", "Registro", $idPedido, "Pedido registrado como Pendiente.");
             $mensaje = "Pedido registrado como Pendiente.";
         } elseif ($accion === "estado" && $idPedido > 0 && is_string($_POST["estado"] ?? null)) {
@@ -123,7 +123,7 @@ try {
         SELECT userId, email FROM users WHERE role = 'Cliente' AND loginStatus = 'Habilitado' ORDER BY email
     ")->fetchAll(PDO::FETCH_ASSOC);
     $productos = $conexion->query("
-        SELECT idProducto, SKU, Producto, Precio FROM productos WHERE Activo = 1 ORDER BY Producto, SKU
+        SELECT idProducto, SKU, Producto, Precio, Cantidad FROM productos WHERE Activo = 1 AND Cantidad > 0 ORDER BY Producto, SKU
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     if ($idDetalle > 0) {
@@ -246,7 +246,7 @@ $indicadores = ["Total de pedidos" => array_sum($contadores), ...$contadores];
                                     <button class="btn btn-registrar" type="submit">Actualizar estado</button>
                                 </form>
                                 <?php if ($detalle["Estado"] === "Pendiente") { ?>
-                                    <p class="small admin-description mt-2 mb-0">Marcar como Pagado confirma el pago y descuenta las existencias.</p>
+                                    <p class="small admin-description mt-2 mb-0">Marcar como Pagado confirma el pago. Si el pedido es antiguo y no tiene reserva, se descuentan las existencias en ese momento.</p>
                                 <?php } ?>
                             <?php } ?>
                         </div>
@@ -344,8 +344,8 @@ $indicadores = ["Total de pedidos" => array_sum($contadores), ...$contadores];
                                             <select class="form-select" name="idProducto[]" required>
                                                 <option value="">Seleccione</option>
                                                 <?php foreach ($productos as $producto) { ?>
-                                                    <option value="<?= (int) $producto["idProducto"] ?>" data-precio="<?= htmlspecialchars($producto["Precio"]) ?>">
-                                                        <?= htmlspecialchars($producto["SKU"] . " · " . $producto["Producto"]) ?>
+                                                    <option value="<?= (int) $producto["idProducto"] ?>" data-precio="<?= htmlspecialchars($producto["Precio"]) ?>" data-stock="<?= (int) $producto["Cantidad"] ?>">
+                                                        <?= htmlspecialchars($producto["SKU"] . " · " . $producto["Producto"] . " (" . (int) $producto["Cantidad"] . " disponibles)") ?>
                                                     </option>
                                                 <?php } ?>
                                             </select>
@@ -363,7 +363,7 @@ $indicadores = ["Total de pedidos" => array_sum($contadores), ...$contadores];
                             </div>
                             <button type="button" id="agregarLinea" class="btn btn-outline-dark btn-sm" hidden>Agregar producto</button>
                             <p class="text-end fw-bold mb-1">Total <output id="totalPedido">0.00</output></p>
-                            <p class="small admin-description mb-0">El pedido se registra como Pendiente y no reserva existencias.</p>
+                            <p class="small admin-description mb-0">El pedido se registra como Pendiente y reserva las existencias.</p>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cerrar</button>

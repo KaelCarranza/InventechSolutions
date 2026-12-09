@@ -303,7 +303,7 @@ try {
                                 <thead>
                                     <tr>
                                         <th>Fecha y hora</th><th>SKU</th><th>Producto</th><th>Tipo</th>
-                                        <th>Cantidad</th><th>Anterior</th><th>Resultante</th><th>Motivo</th><th>Administrador</th>
+                                        <th>Cantidad</th><th>Anterior</th><th>Resultante</th><th>Motivo</th><th>Responsable</th>
                                     </tr>
                                 </thead>
                                 <tbody>

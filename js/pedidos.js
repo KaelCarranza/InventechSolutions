@@ -13,7 +13,10 @@ if (formularioPedido) {
         const seleccionados = filas.map(fila => fila.querySelector("select").value);
         filas.forEach(function (fila) {
             const producto = fila.querySelector("select");
-            const cantidad = Number(fila.querySelector("input").value);
+            const campoCantidad = fila.querySelector("input");
+            const stock = Number(producto.selectedOptions[0].dataset.stock || 4294967295);
+            campoCantidad.max = String(stock);
+            const cantidad = Number(campoCantidad.value);
             const precio = Math.round(Number(producto.selectedOptions[0].dataset.precio || 0) * 100);
             const subtotal = Number.isInteger(cantidad) && cantidad > 0 ? precio * cantidad : 0;
 

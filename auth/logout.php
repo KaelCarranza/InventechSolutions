@@ -3,9 +3,10 @@ require_once __DIR__ . "/sesion.php";
 
 iniciarSesionInventech();
 
+// Solo POST con CSRF cierra la sesión; un GET (enlace, favoritos) vuelve al inicio sin cerrarla
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Allow: POST");
-    responderError(405, "Para cerrar sesión, abra el inicio y utilice el botón Cerrar sesión.");
+    header("Location: " . BASE_URL . "index.php", true, 303);
+    exit();
 }
 
 exigirCsrfAutenticacion("logout");

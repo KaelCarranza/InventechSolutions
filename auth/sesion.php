@@ -52,8 +52,19 @@ function rolSesionActual(PDO $conexion): ?string {
     return $cuenta["role"];
 }
 
-function destinoAutenticado(string $rol): string {
-    return BASE_URL . ($rol === "Administrador" ? "admin/index.php" : "index.php");
+// Destinos públicos a los que se puede volver tras iniciar sesión (?volver=...)
+const DESTINOS_VOLVER = ["index.php", "pages/carrito.php"];
+
+function destinoVolverSolicitado(): ?string {
+    $volver = $_GET["volver"] ?? null;
+    return is_string($volver) && in_array($volver, DESTINOS_VOLVER, true) ? $volver : null;
+}
+
+function destinoAutenticado(string $rol, ?string $volver = null): string {
+    if ($rol === "Administrador") {
+        return BASE_URL . "admin/index.php";
+    }
+    return BASE_URL . ($volver ?? "index.php");
 }
 
 function tokenAutenticacion(string $accion): string {

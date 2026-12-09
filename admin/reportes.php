@@ -146,28 +146,6 @@ $entero = static fn($valor): string => number_format((int) $valor, 0, ",", ".");
                         </div>
                     </section>
 
-                    <section class="card border-0 shadow-sm mb-4" aria-labelledby="graficoVentas">
-                        <div class="card-body">
-                            <h2 class="h5" id="graficoVentas">Comportamiento de ventas</h2>
-                            <?php if (!$ventas["dias"]) { ?>
-                                <p class="admin-description mb-0">No hay ventas confirmadas en el período seleccionado.</p>
-                            <?php } else { ?>
-                                <p class="small admin-description">Importe por día de registro. Se muestran los días con ventas confirmadas.</p>
-                                <ul class="reporte-barras list-unstyled mb-0">
-                                    <?php foreach ($ventas["dias"] as $dia) {
-                                        $ancho = $maximo > 0 ? max(0, (float) $dia["importe"] / $maximo * 100) : 0;
-                                    ?>
-                                        <li class="reporte-barra">
-                                            <time datetime="<?= $dia["fecha"] ?>"><?= $dia["fecha"] ?></time>
-                                            <span class="reporte-pista" aria-hidden="true"><span style="width: <?= number_format($ancho, 4, ".", "") ?>%"></span></span>
-                                            <strong class="reporte-importes"><?= $importe($dia["importe"]) ?></strong>
-                                        </li>
-                                    <?php } ?>
-                                </ul>
-                            <?php } ?>
-                        </div>
-                    </section>
-
                     <section class="card border-0 shadow-sm mb-4" aria-labelledby="productosVendidos">
                         <div class="card-body">
                             <h2 class="h5 mb-3" id="productosVendidos">Productos más vendidos</h2>

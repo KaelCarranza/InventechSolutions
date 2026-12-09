@@ -155,26 +155,6 @@ try {
 
             <?php } ?>
 
-            <section class="card border-0 shadow-sm mb-4" aria-labelledby="accesosRapidos">
-                <div class="card-body">
-
-                    <h2 class="h5 mb-3" id="accesosRapidos">Accesos rápidos</h2>
-
-                    <div class="d-flex flex-wrap gap-2">
-
-                        <?php foreach (array_merge(array_slice($menuAdministracion, 1), $menuOperaciones) as $acceso) { ?>
-
-                            <a href="<?= $acceso[0] ?>" class="btn btn-outline-dark acceso-rapido">
-                                <i class="<?= $acceso[2] ?> me-2" aria-hidden="true"></i><?= $acceso[1] ?>
-                            </a>
-
-                        <?php } ?>
-
-                    </div>
-
-                </div>
-            </section>
-
             <?php if ($mensaje === "") { ?>
                 <div class="row g-3">
                     <section class="col-12 col-xl-8" aria-labelledby="pedidosRecientes">

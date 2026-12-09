@@ -9,7 +9,7 @@ $email = "";
 try {
     $rol = rolSesionActual($conexion);
     if ($rol !== null) {
-        header("Location: " . destinoAutenticado($rol), true, 303);
+        header("Location: " . destinoAutenticado($rol, destinoVolverSolicitado()), true, 303);
         exit();
     }
 
@@ -37,12 +37,15 @@ try {
                     http_response_code(503);
                     exit("No se pudo iniciar la sesión. Inténtelo más tarde.");
                 }
+                // El carrito que el visitante armó antes de iniciar sesión se conserva
+                $carrito = is_array($_SESSION["carrito"] ?? null) ? $_SESSION["carrito"] : [];
                 $_SESSION = [
                     "userId" => (int) $usuario["userId"],
                     "role" => $usuario["role"],
-                    "revisionSesion" => (string) $usuario["revisionSesion"]
+                    "revisionSesion" => (string) $usuario["revisionSesion"],
+                    "carrito" => $carrito
                 ];
-                header("Location: " . destinoAutenticado($usuario["role"]), true, 303);
+                header("Location: " . destinoAutenticado($usuario["role"], destinoVolverSolicitado()), true, 303);
                 exit();
             }
         }
