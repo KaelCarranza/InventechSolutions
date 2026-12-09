@@ -10,8 +10,12 @@ $rolSesion = $rolSesion ?? null;
 $logueado = $rolSesion !== null;
 $esAdministrador = $rolSesion === "Administrador";
 $cantidadCarrito = contarCarrito();
+$paginaTienda = basename($_SERVER["SCRIPT_NAME"] ?? "");
 
 ?>
+
+<div class="aviso-carrito" data-aviso-carrito role="status"></div>
+<script src="<?= BASE_URL ?>js/agregar-carrito.js" defer></script>
 
 <header class="header">
 
@@ -28,24 +32,26 @@ $cantidadCarrito = contarCarrito();
 
     </a>
 
-    <nav class="nav">
+    <nav class="nav" aria-label="Navegación de la tienda">
 
-        <a href="<?= BASE_URL ?>index.php">
+        <a href="<?= BASE_URL ?>index.php" <?= $paginaTienda === "index.php" ? 'aria-current="page"' : "" ?>>
             Inicio
         </a>
 
-        <a href="<?= BASE_URL ?>pages/productos.php">
+        <a href="<?= BASE_URL ?>pages/productos.php" <?= $paginaTienda === "productos.php" ? 'aria-current="page"' : "" ?>>
             Productos
         </a>
 
-        <a href="#">
-            Proformas
-        </a>
-
-        <?php if ($logueado): ?>
-
-            <a href="#">
+        <?php if ($rolSesion === "Cliente"): ?>
+            <a href="<?= BASE_URL ?>pages/mis-proformas.php" <?= ($seccionCuenta ?? null) === "proformas" ? 'aria-current="page" class="active"' : "" ?>>
+                Proformas
+            </a>
+            <a href="<?= BASE_URL ?>pages/mis-pedidos.php" <?= ($seccionCuenta ?? null) === "pedidos" ? 'aria-current="page" class="active"' : "" ?>>
                 Mis pedidos
+            </a>
+        <?php elseif (!$logueado): ?>
+            <a href="<?= BASE_URL ?>pages/mis-proformas.php">
+                Proformas
             </a>
 
         <?php endif; ?>
@@ -66,8 +72,9 @@ $cantidadCarrito = contarCarrito();
 
         <a href="<?= BASE_URL ?>pages/carrito.php"
            class="carrito-icono"
-           aria-label="Carrito de compras (<?= $cantidadCarrito ?>)">
-            <i class="fa-solid fa-cart-shopping"></i>
+           aria-label="Carrito de compras (<?= $cantidadCarrito ?>)"
+           <?= $paginaTienda === "carrito.php" ? 'aria-current="page"' : "" ?>>
+            <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
 
             <?php if ($cantidadCarrito > 0): ?>
                 <span class="carrito-contador"><?= $cantidadCarrito ?></span>

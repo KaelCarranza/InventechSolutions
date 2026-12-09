@@ -3,6 +3,16 @@ require_once __DIR__ . "/../middlewares/protegerAdmin.php";
 require_once __DIR__ . "/../middlewares/protegerCsrfAdmin.php";
 require_once __DIR__ . "/../config/db.php";
 
+$buscar = is_string($_GET["buscar"] ?? null) ? mb_substr(trim($_GET["buscar"]), 0, 100) : "";
+$idCategoriaFiltro = filter_input(INPUT_GET, "categoria", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]) ?: 0;
+$estadoFiltro = in_array($_GET["estado"] ?? null, ["activo", "inactivo"], true) ? $_GET["estado"] : "";
+$stockFiltro = in_array($_GET["stock"] ?? null, ["bajo", "agotado"], true) ? $_GET["stock"] : "";
+$idDetalle = filter_input(INPUT_GET, "detalle", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]) ?: 0;
+$idCopiar = filter_input(INPUT_GET, "copiar", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]) ?: 0;
+$filtros = array_filter(["buscar" => $buscar, "categoria" => $idCategoriaFiltro ?: "", "estado" => $estadoFiltro, "stock" => $stockFiltro], static fn($valor) => $valor !== "");
+$enlaceListado = "productos.php" . ($filtros ? "?" . http_build_query($filtros) : "");
+$altaAbierta = $idCopiar || ($_GET["nuevo"] ?? null) === "1";
+
 exigirOperacionPost(["btnInsertar", "btnModificar", "btnEliminar", "btnCambiarEstado"]);
 
 
@@ -14,6 +24,32 @@ include __DIR__ . "/../controllers/productos/modificarProducto.php";
 include __DIR__ . "/../controllers/productos/cambiarEstadoProducto.php";
 
 $mensajes = ob_get_clean();
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $retorno = $filtros;
+    $exito = str_contains($mensajes, "alert-success");
+    $_SESSION["resultadoProductos"] = $mensajes;
+    if ($idDetalle && !(isset($_POST["btnEliminar"]) && $exito)) {
+        $retorno["detalle"] = $idDetalle;
+    }
+    if (!$exito && (isset($_POST["btnInsertar"]) || isset($_POST["btnModificar"]))) {
+        if (isset($_POST["btnModificar"]) && $idDetalle) {
+            $retorno["editar"] = 1;
+        } else {
+            $retorno[$idCopiar ? "copiar" : "nuevo"] = $idCopiar ?: 1;
+        }
+        $borrador = [];
+        foreach (["sku" => 50, "producto" => 150, "precio" => 30, "idCategoria" => 12, "descripcion" => 65535] as $campo => $limite) {
+            $valor = $_POST[$campo] ?? "";
+            $borrador[$campo] = is_string($valor) ? mb_substr($valor, 0, $limite) : "";
+        }
+        $_SESSION["borradorProducto"] = $borrador;
+    }
+    header("Location: " . BASE_URL . "admin/productos.php" . ($retorno ? "?" . http_build_query($retorno) : ""), true, 303);
+    exit();
+}
+$mensajes = $_SESSION["resultadoProductos"] ?? $mensajes;
+$borrador = $_SESSION["borradorProducto"] ?? [];
+unset($_SESSION["resultadoProductos"], $_SESSION["borradorProducto"]);
 
 // Estadísticas
 $totalProductos = 0;
@@ -43,21 +79,48 @@ try {
 }
 
 try {
-    // Consultar productos
-    $sql = $conexion->query("
-        SELECT productos.*, categorias.Nombre AS NombreCategoria
-        FROM productos
-        LEFT JOIN categorias
-            ON productos.idCategoria = categorias.idCategoria
-        ORDER BY productos.idProducto DESC
+    $condiciones = $parametros = [];
+    if ($buscar !== "") {
+        $patron = "%" . strtr($buscar, ["!" => "!!", "%" => "!%", "_" => "!_"]) . "%";
+        $condiciones[] = "(p.Producto LIKE ? ESCAPE '!' OR p.SKU LIKE ? ESCAPE '!')";
+        array_push($parametros, $patron, $patron);
+    }
+    if ($idCategoriaFiltro) {
+        $condiciones[] = "p.idCategoria = ?";
+        $parametros[] = $idCategoriaFiltro;
+    }
+    if ($estadoFiltro !== "") {
+        $condiciones[] = "p.Activo = ?";
+        $parametros[] = $estadoFiltro === "activo" ? 1 : 0;
+    }
+    if ($stockFiltro !== "") {
+        $condiciones[] = $stockFiltro === "bajo" ? "p.Cantidad BETWEEN 1 AND 5" : "p.Cantidad = 0";
+    }
+    if ($idDetalle) {
+        $condiciones = ["p.idProducto = ?"];
+        $parametros = [$idDetalle];
+    }
+    $where = $condiciones ? "WHERE " . implode(" AND ", $condiciones) : "";
+    $sql = $conexion->prepare("
+        SELECT p.*, c.Nombre AS NombreCategoria
+        FROM productos p LEFT JOIN categorias c ON p.idCategoria = c.idCategoria
+        $where ORDER BY p.idProducto DESC
     ");
-
+    $sql->execute($parametros);
     $productos = $sql->fetchAll(PDO::FETCH_OBJ);
+    $detalleProducto = $idDetalle ? ($productos[0] ?? null) : null;
     $categoriasEditar = $conexion->query("SELECT idCategoria, Nombre FROM categorias ORDER BY Nombre")->fetchAll(PDO::FETCH_OBJ);
+    $origen = null;
+    if ($idCopiar) {
+        $consulta = $conexion->prepare("SELECT Producto, Precio, idCategoria, Descripcion FROM productos WHERE idProducto = ?");
+        $consulta->execute([$idCopiar]);
+        $origen = $consulta->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
 } catch (PDOException $e) {
     error_log($e->getMessage());
     responderError(503, "No se pudo cargar el listado. Inténtelo nuevamente.");
 }
+$valorAlta = static fn(string $campo, string $anterior = ""): string => htmlspecialchars($borrador[$campo] ?? $anterior, ENT_QUOTES, "UTF-8");
 ?>
 
 <!DOCTYPE html>
@@ -84,13 +147,70 @@ try {
 
     <link rel="stylesheet" href="../css/crud.css?v=2.0">
     <style>
+        #editar-producto,
+        #acciones-producto {
+            scroll-margin-top: 86px;
+        }
+
+        .producto-acciones-listado {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+            min-width: 12rem;
+        }
+
+        .producto-acciones-listado .btn {
+            width: 100%;
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+
+        .resumen-productos .card-body {
+            min-height: 108px;
+            gap: 12px;
+            padding: 16px;
+        }
+
+        .resumen-productos .resumen-icono {
+            flex-shrink: 0;
+        }
+
+        .tabla-productos {
+            min-width: 42rem;
+        }
+
+        .tabla-productos td {
+            padding-block: 10px;
+        }
+
+        .tabla-productos .producto-listado {
+            min-width: 12rem;
+        }
+
+        .tabla-productos .producto-resumen {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            line-height: 1.4;
+        }
+
+        .tabla-productos .crud-acciones {
+            flex-wrap: nowrap;
+            gap: 4px;
+        }
+
+        .tabla-productos .accion-btn {
+            width: 32px;
+            height: 32px;
+        }
+
         @media (min-width: 992px) {
             .form-producto-alta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
             .form-producto-alta button { grid-column: 1 / -1; }
             .tabla-productos th, .tabla-productos td { padding-inline: .35rem; }
             .tabla-productos .descripcion-producto { min-width: 8rem; }
-            .tabla-productos .crud-acciones { flex-wrap: wrap; gap: .25rem; }
-            .tabla-productos td:nth-child(2), .tabla-productos td:nth-child(4) { overflow-wrap: anywhere; }
         }
     </style>
 
@@ -134,7 +254,7 @@ try {
             </div>
 
             <!-- Indicadores -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 resumen-productos">
 
 
                 <div class="col-12 col-md-4">
@@ -201,41 +321,45 @@ try {
 
             <?= $mensajes ?>
 
+            <?php if ($detalleProducto): ?>
+                <?php require __DIR__ . "/../includes/detalleProductoAdmin.php"; ?>
+                <?php if (($_GET["editar"] ?? null) === "1"): ?>
+                    <?php require __DIR__ . "/../includes/editarProductoAdmin.php"; ?>
+                <?php endif; ?>
+            <?php else: ?>
+            <?php if ($idDetalle || ($idCopiar && !$origen)): ?>
+                <p class="alert alert-warning" role="alert">El producto solicitado ya no está disponible.</p>
+            <?php endif; ?>
             <div class="row g-4">
 
                 <!-- Registrar producto -->
                 <div class="col-12">
 
-                    <div class="crud-card">
-
-                        <div class="crud-card-header">
-
-                            <div>
-                                <h5>Registrar producto</h5>
-                            </div>
-
-                        </div>
-
+                    <details class="crud-card" id="registrar-producto" <?= $altaAbierta ? "open" : "" ?>>
+                        <summary class="h5 mb-3"><?= $origen ? "Crear producto a partir de otro" : "Registrar producto" ?></summary>
+                        <?php if ($origen): ?>
+                            <p class="admin-description small">Se copiaron el nombre, la categoría, el precio y la descripción. Asigne un SKU único y cargue una imagen. El nuevo producto empieza sin existencias.</p>
+                        <?php endif; ?>
                         <form method="POST" enctype="multipart/form-data" class="form-producto-alta">
                             <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
 
                             <div class="mb-3">
                                 <label for="sku" class="form-label"> SKU </label>
-                                <input type="text" class="form-control" id="sku" name="sku" maxlength="50" placeholder="Ejemplo: CPU-AMD-5600G" required>
+                                <input type="text" class="form-control" id="sku" name="sku" maxlength="50" value="<?= $valorAlta("sku") ?>" placeholder="Ejemplo: CPU-AMD-5600G" required>
                             </div>
 
 
 
                             <div class="mb-3">
                                 <label for="producto" class="form-label"> Producto </label>
-                                <input type="text" class="form-control" id="producto" name="producto" placeholder="Nombre del producto" required>
+                                <input type="text" class="form-control" id="producto" name="producto" maxlength="150" value="<?= $valorAlta("producto", $origen["Producto"] ?? "") ?>" placeholder="Nombre del producto" required>
                             </div>
 
 
                             <div class="mb-3">
                                 <label for="precio" class="form-label"> Precio </label>
-                                <input type="number" class="form-control" id="precio" name="precio" step="0.01" min="0" placeholder="0.00" required>
+                                <input type="number" class="form-control" id="precio" name="precio" step="0.01" min="0" value="<?= $valorAlta("precio", $origen["Precio"] ?? "") ?>" placeholder="0.00" required>
                             </div>
 
 
@@ -247,7 +371,7 @@ try {
                                     <?php
                                     foreach ($categoriasEditar as $categoria) {
                                     ?>
-                                        <option value="<?= (int) $categoria->idCategoria ?>"> <?= htmlspecialchars($categoria->Nombre) ?> </option>
+                                        <option value="<?= (int) $categoria->idCategoria ?>" <?= (int) ($borrador["idCategoria"] ?? $origen["idCategoria"] ?? 0) === (int) $categoria->idCategoria ? "selected" : "" ?>><?= htmlspecialchars($categoria->Nombre) ?></option>
                                     <?php } ?>
                                 </select>
                             </div>
@@ -256,7 +380,7 @@ try {
 
                             <div class="mb-3">
                                 <label for="descripcion" class="form-label"> Descripción </label>
-                                <textarea class="form-control" id="descripcion" name="descripcion" rows="3" placeholder="Descripción del producto" required></textarea>
+                                <textarea class="form-control" id="descripcion" name="descripcion" rows="3" placeholder="Descripción del producto" required><?= $valorAlta("descripcion", $origen["Descripcion"] ?? "") ?></textarea>
                             </div>
 
 
@@ -270,7 +394,7 @@ try {
                             <button type="submit" class="btn btn-registrar w-100" name="btnInsertar" value="1"> <i class="fa-solid fa-plus me-2"></i> Registrar producto </button>
                         </form>
 
-                    </div>
+                    </details>
 
                 </div>
 
@@ -285,17 +409,48 @@ try {
 
                         </div>
 
-                        <div class="table-responsive">
+                        <form method="GET" class="row g-2 align-items-end mb-3 admin-filtros">
+                            <label class="col-12 col-lg">Buscar por nombre o SKU
+                                <input class="form-control" type="search" name="buscar" maxlength="100" value="<?= htmlspecialchars($buscar) ?>">
+                            </label>
+                            <label class="col-sm">Categoría
+                                <select class="form-select" name="categoria">
+                                    <option value="">Todas</option>
+                                    <?php foreach ($categoriasEditar as $categoria): ?>
+                                        <option value="<?= (int) $categoria->idCategoria ?>" <?= $idCategoriaFiltro === (int) $categoria->idCategoria ? "selected" : "" ?>><?= htmlspecialchars($categoria->Nombre) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                            <label class="col-sm">Visibilidad
+                                <select class="form-select" name="estado">
+                                    <option value="">Todos</option>
+                                    <option value="activo" <?= $estadoFiltro === "activo" ? "selected" : "" ?>>Publicados</option>
+                                    <option value="inactivo" <?= $estadoFiltro === "inactivo" ? "selected" : "" ?>>Ocultos</option>
+                                </select>
+                            </label>
+                            <label class="col-sm">Existencias
+                                <select class="form-select" name="stock">
+                                    <option value="">Todas</option>
+                                    <option value="bajo" <?= $stockFiltro === "bajo" ? "selected" : "" ?>>Stock bajo (1–5)</option>
+                                    <option value="agotado" <?= $stockFiltro === "agotado" ? "selected" : "" ?>>Agotados</option>
+                                </select>
+                            </label>
+                            <div class="col-auto d-flex gap-2">
+                                <button class="btn btn-dark" type="submit">Filtrar</button>
+                                <?php if ($filtros): ?><a href="productos.php" class="btn btn-outline-dark">Limpiar</a><?php endif; ?>
+                            </div>
+                        </form>
+                        <div class="table-responsive" tabindex="0">
                             <table class="table crud-table tabla-productos table-hover align-middle mb-0">
 
                                 <thead>
                                     <tr>
+                                        <th>Producto</th>
                                         <th>ID</th>
                                         <th>SKU</th>
                                         <th>Imagen</th>
-                                        <th>Producto</th>
                                         <th>Precio</th>
-                                        <th>Categoria</th>
+                                        <th>Categoría</th>
                                         <th>Descripción</th>
                                         <th>Acciones</th>
                                     </tr>
@@ -307,7 +462,7 @@ try {
 
                                         <tr>
                                             <td colspan="8" class="text-center py-4">
-                                                No hay productos registrados.
+                                                <?= $filtros ? "No hay productos que coincidan con los filtros." : "No hay productos registrados." ?>
                                             </td>
                                         </tr>
 
@@ -317,12 +472,22 @@ try {
 
                                         $idProducto = (int) $datos->idProducto;
                                         $esActivo = (int) $datos->Activo === 1;
+                                        $gestion = [...$filtros, "detalle" => $idProducto];
 
                                     ?>
 
                                         <tr>
 
-                                            <td>
+                                            <th scope="row" class="producto-listado fw-semibold">
+                                                <span class="producto-resumen" title="<?= htmlspecialchars($datos->Producto) ?>"><?= htmlspecialchars($datos->Producto) ?></span>
+                                                <small class="d-block text-muted fw-normal"><?= $esActivo ? "Publicado" : "Oculto" ?> · <?= (int) $datos->Cantidad ?> disponibles</small>
+                                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                                    <a class="btn btn-dark btn-sm" href="<?= htmlspecialchars("productos.php?" . http_build_query([...$gestion, "editar" => 1])) ?>#editar-producto">Editar</a>
+                                                    <a class="btn btn-outline-dark btn-sm" href="<?= htmlspecialchars("productos.php?" . http_build_query($gestion)) ?>">Gestionar</a>
+                                                </div>
+                                            </th>
+
+                                            <td class="text-nowrap">
                                                 #<?= $idProducto ?>
                                             </td>
 
@@ -348,16 +513,9 @@ try {
                                                     <div class="producto-sin-imagen">
                                                         <i class="fa-solid fa-image" aria-hidden="true"></i>
                                                     </div>
-                                                    <small class="text-muted d-block">Sin imagen</small>
+                                                    <span class="visually-hidden">Sin imagen</span>
 
                                                 <?php endif; ?>
-
-                                            </td>
-
-
-                                            <td class="fw-semibold">
-
-                                                <?= htmlspecialchars($datos->Producto) ?>
 
                                             </td>
 
@@ -378,76 +536,22 @@ try {
 
                                             <td class="descripcion-producto">
 
-                                                <?= htmlspecialchars($datos->Descripcion ?? "") ?>
+                                                <span class="producto-resumen"><?= htmlspecialchars($datos->Descripcion ?? "") ?></span>
 
                                             </td>
 
 
                                             <td>
 
-                                                <div class="crud-acciones">
-
-
-                                                    <button type="button"
-                                                        class="accion-btn accion-editar"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#modalEditarProducto<?= $idProducto ?>"
-                                                        title="Editar producto"
-                                                        aria-label="Editar producto">
-
-                                                        <i class="fa-solid fa-pen-to-square"></i>
-
-                                                    </button>
-
-
-                                                    <form method="POST"
-                                                        class="d-inline"
-                                                        onsubmit="return confirm('¿Desea <?= $esActivo ? 'desactivar' : 'activar' ?> este producto?');">
+                                                <div class="producto-acciones-listado">
+                                                    <form method="POST" onsubmit="return confirm('¿Desea cambiar la visibilidad de este producto?');">
                                                         <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
-
-                                                        <input type="hidden"
-                                                            name="idProducto"
-                                                            value="<?= $idProducto ?>">
+                                                        <input type="hidden" name="idProducto" value="<?= $idProducto ?>">
                                                         <input type="hidden" name="estadoDeseado" value="<?= $esActivo ? "0" : "1" ?>">
-
-                                                        <button type="submit"
-                                                            class="accion-btn <?= $esActivo ? 'accion-deshabilitar' : 'accion-habilitar' ?>"
-                                                            name="btnCambiarEstado"
-                                                            value="1"
-                                                            title="<?= $esActivo ? 'Desactivar producto' : 'Activar producto' ?>"
-                                                            aria-label="<?= $esActivo ? 'Desactivar producto' : 'Activar producto' ?>">
-
-                                                            <i class="fa-solid <?= $esActivo ? 'fa-ban' : 'fa-circle-check' ?>"></i>
-
-                                                        </button>
-
+                                                        <button class="btn btn-outline-dark btn-sm" type="submit" name="btnCambiarEstado" value="1"><?= $esActivo ? "Desactivar" : "Publicar" ?></button>
                                                     </form>
-
-
-                                                    <form method="POST"
-                                                        class="d-inline"
-                                                        onsubmit="return confirm('¿Desea eliminar este producto?');">
-                                                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
-
-                                                        <input type="hidden"
-                                                            name="idProducto"
-                                                            value="<?= $idProducto ?>">
-
-                                                        <button type="submit"
-                                                            class="accion-btn accion-eliminar"
-                                                            name="btnEliminar"
-                                                            value="1"
-                                                            title="Eliminar producto"
-                                                            aria-label="Eliminar producto">
-
-                                                            <i class="fa-solid fa-trash"></i>
-
-                                                        </button>
-
-                                                    </form>
-
+                                                    <a class="btn btn-outline-danger btn-sm" href="<?= htmlspecialchars("productos.php?" . http_build_query([...$gestion, "eliminar" => 1])) ?>#acciones-producto">Eliminar</a>
                                                 </div>
-
                                             </td>
                                         </tr>
 
@@ -464,243 +568,10 @@ try {
                 </div>
 
             </div>
+            <?php endif; ?>
         </main>
 
     </div>
-
-    <!-- Editar productos -->
-
-    <?php foreach ($productos as $datos) {
-
-        $idProducto = (int) $datos->idProducto;
-
-    ?>
-
-        <div class="modal fade"
-            id="modalEditarProducto<?= $idProducto ?>"
-            tabindex="-1"
-            aria-labelledby="tituloEditarProducto<?= $idProducto ?>"
-            aria-hidden="true">
-
-            <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-
-                <div class="modal-content">
-
-                    <form method="POST" enctype="multipart/form-data">
-                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
-
-
-                        <div class="modal-header">
-
-                            <h5 class="modal-title"
-                                id="tituloEditarProducto<?= $idProducto ?>">
-
-                                Modificar producto
-
-                            </h5>
-
-                            <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="modal"
-                                aria-label="Cerrar">
-                            </button>
-
-                        </div>
-
-
-                        <div class="modal-body">
-
-                            <input type="hidden"
-                                name="idProducto"
-                                value="<?= $idProducto ?>">
-
-                            <div class="row g-3">
-
-
-                                <div class="col-12 col-md-6">
-
-                                    <label class="form-label">SKU</label>
-
-                                    <input type="text"
-                                        class="form-control"
-                                        name="sku"
-                                        maxlength="50"
-                                        value="<?= htmlspecialchars($datos->SKU ?? "", ENT_QUOTES, 'UTF-8') ?>"
-                                        required>
-
-                                </div>
-
-
-                                <div class="col-12 col-md-6">
-
-                                    <label class="form-label">Producto</label>
-
-                                    <input type="text"
-                                        class="form-control"
-                                        name="producto"
-                                        value="<?= htmlspecialchars($datos->Producto, ENT_QUOTES, 'UTF-8') ?>"
-                                        required>
-
-                                </div>
-
-
-                                <div class="col-12 col-md-6">
-
-                                    <label class="form-label">Precio</label>
-
-                                    <input type="number"
-                                        class="form-control"
-                                        name="precio"
-                                        min="0"
-                                        step="0.01"
-                                        value="<?= htmlspecialchars((string) $datos->Precio) ?>"
-                                        required>
-
-                                </div>
-
-
-                                <div class="col-12 col-md-6">
-
-                                    <label class="form-label">Categoría</label>
-
-                                    <select class="form-select"
-                                        name="idCategoria"
-                                        required>
-
-                                        <option value="">
-                                            Seleccione una categoría
-                                        </option>
-
-                                        <?php foreach ($categoriasEditar as $categoria) { ?>
-
-                                            <option
-                                                value="<?= (int) $categoria->idCategoria ?>"
-                                                <?= (int) $datos->idCategoria === (int) $categoria->idCategoria
-                                                    ? "selected" : "" ?>>
-
-                                                <?= htmlspecialchars($categoria->Nombre) ?>
-
-                                            </option>
-
-                                        <?php } ?>
-
-                                    </select>
-
-                                </div>
-
-
-                                <div class="col-12">
-
-                                    <label class="form-label">
-                                        Descripción
-                                    </label>
-
-                                    <textarea
-                                        class="form-control"
-                                        name="descripcion"
-                                        rows="3"
-                                        required><?= htmlspecialchars($datos->Descripcion ?? "", ENT_QUOTES, 'UTF-8') ?></textarea>
-
-                                </div>
-
-
-                                <div class="col-12 col-md-4">
-
-                                    <label class="form-label">
-                                        Imagen actual
-                                    </label>
-
-                                    <div class="imagen-editar-contenedor">
-
-                                        <?php if (!empty($datos->Imagen) && is_file(__DIR__ . "/../assets/img/productos/" . basename($datos->Imagen))) { ?>
-
-                                            <img
-                                                src="../assets/img/productos/<?= rawurlencode($datos->Imagen) ?>"
-                                                alt="Imagen del producto"
-                                                class="imagen-editar"
-                                                id="preview<?= $idProducto ?>">
-
-                                        <?php } else { ?>
-
-                                            <img
-                                                alt="Vista previa"
-                                                class="imagen-editar d-none"
-                                                id="preview<?= $idProducto ?>">
-
-                                            <span class="text-muted" data-sin-imagen>
-                                                Sin imagen
-                                            </span>
-
-                                        <?php } ?>
-
-                                    </div>
-
-                                </div>
-
-
-                                <div class="col-12 col-md-8">
-
-                                    <label class="form-label">
-                                        Nueva imagen
-                                    </label>
-
-                                    <input type="file"
-                                        class="form-control"
-                                        name="imagen"
-                                        accept=".jpg,.jpeg,.png,.webp"
-                                        onchange="previsualizarImagen(this, <?= $idProducto ?>)">
-
-                                    <div class="form-text">
-
-                                        Formatos JPG, PNG y WEBP.
-                                        Tamaño máximo: 2 MB.
-
-                                        <br>
-
-                                        Dejar vacío para conservar la imagen actual.
-
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-
-                        <div class="modal-footer">
-
-                            <button type="button"
-                                class="btn btn-outline-secondary"
-                                data-bs-dismiss="modal">
-
-                                Cancelar
-
-                            </button>
-
-                            <button type="submit"
-                                class="btn btn-outline-success"
-                                name="btnModificar"
-                                value="1">
-
-                                <i class="fa-solid fa-floppy-disk me-1"></i>
-
-                                Guardar cambios
-
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    <?php } ?>
-
 
     <script src="../js/reenvio.js"></script>
     <script src="../js/previewProducto.js" defer></script>

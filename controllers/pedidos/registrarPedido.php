@@ -170,6 +170,10 @@ function registrarPedido(
         ];
     }
 
+    if (isset($datos["totalEsperado"]) && $datos["totalEsperado"] !== $total) {
+        throw new InvalidArgumentException("El total cambió. Revisa el importe actualizado antes de confirmar.");
+    }
+
     // Registrar pedido
     $insertar = $conexion->prepare("
         INSERT INTO pedidos (

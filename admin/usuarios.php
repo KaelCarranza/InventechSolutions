@@ -2,9 +2,16 @@
 require_once __DIR__ . "/../middlewares/protegerAdmin.php";
 require_once __DIR__ . "/../middlewares/protegerCsrfAdmin.php";
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../controllers/proformas/consultarProforma.php";
 
-exigirOperacionPost(["btnInsertar", "btnModificar", "btnEliminar", "btnCambiarEstado"]);
+$buscar = is_string($_GET["buscar"] ?? null) ? mb_substr(trim($_GET["buscar"]), 0, 100) : "";
+$rolFiltro = in_array($_GET["rol"] ?? null, ["Administrador", "Cliente"], true) ? $_GET["rol"] : "";
+$estadoFiltro = in_array($_GET["estado"] ?? null, ["Habilitado", "Deshabilitado"], true) ? $_GET["estado"] : "";
+$idDetalle = filter_input(INPUT_GET, "detalle", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]) ?: 0;
+$filtros = array_filter(["buscar" => $buscar, "rol" => $rolFiltro, "estado" => $estadoFiltro], static fn($valor) => $valor !== "");
+$enlaceListado = "usuarios.php" . ($filtros ? "?" . http_build_query($filtros) : "");
 
+exigirOperacionPost(["btnInsertar", "btnModificar", "btnEliminar", "btnCambiarEstado", "btnCerrarSesiones"]);
 
 ob_start();
 
@@ -12,8 +19,20 @@ include __DIR__ . "/../controllers/usuarios/registrarUsuario.php";
 include __DIR__ . "/../controllers/usuarios/eliminarUsuario.php";
 include __DIR__ . "/../controllers/usuarios/modificarUsuario.php";
 include __DIR__ . "/../controllers/usuarios/cambiarEstadoUsuario.php";
+include __DIR__ . "/../controllers/usuarios/cerrarSesionesUsuario.php";
 
 $mensajes = ob_get_clean();
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $_SESSION["resultadoUsuarios"] = $mensajes;
+    $destino = $filtros;
+    if ($idDetalle && !(isset($_POST["btnEliminar"]) && str_contains($mensajes, "alert-success"))) {
+        $destino["detalle"] = $idDetalle;
+    }
+    header("Location: " . BASE_URL . "admin/usuarios.php" . ($destino ? "?" . http_build_query($destino) : ""), true, 303);
+    exit();
+}
+$mensajes = $_SESSION["resultadoUsuarios"] ?? $mensajes;
+unset($_SESSION["resultadoUsuarios"]);
 
 // Estadísticas
 $totalUsuarios = 0;
@@ -49,15 +68,54 @@ try {
     </div>';
 }
 
+$detalleUsuario = null;
+$pedidosUsuario = $proformasUsuario = $actividadUsuario = [];
 try {
-    // Consultar usuarios
-    $sql = $conexion->query(
-        "SELECT userId, email, role, loginStatus, registerDate
-         FROM users
-         ORDER BY userId DESC"
-    );
+    $condiciones = [];
+    $parametros = [];
+    if ($buscar !== "") {
+        $condiciones[] = "email LIKE ? ESCAPE '!'";
+        $parametros[] = "%" . strtr($buscar, ["!" => "!!", "%" => "!%", "_" => "!_"]) . "%";
+    }
+    if ($rolFiltro !== "") {
+        $condiciones[] = "role = ?";
+        $parametros[] = $rolFiltro;
+    }
+    if ($estadoFiltro !== "") {
+        $condiciones[] = "loginStatus = ?";
+        $parametros[] = $estadoFiltro;
+    }
+    if ($idDetalle) {
+        $condiciones = ["userId = ?"];
+        $parametros = [$idDetalle];
+    }
+    $where = $condiciones ? " WHERE " . implode(" AND ", $condiciones) : "";
+    $sql = $conexion->prepare("SELECT userId, email, role, loginStatus, registerDate
+        FROM users $where ORDER BY userId DESC");
+    $sql->execute($parametros);
 
     $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
+    if ($idDetalle && $usuarios) {
+        $detalleUsuario = $usuarios[0];
+        $consulta = $conexion->prepare("
+            SELECT idPedido, Estado, Total FROM pedidos
+            WHERE userId = ? ORDER BY fechaPedido DESC, idPedido DESC LIMIT 5
+        ");
+        $consulta->execute([$idDetalle]);
+        $pedidosUsuario = $consulta->fetchAll(PDO::FETCH_ASSOC);
+        $consulta = $conexion->prepare("
+            SELECT idProforma, Total, " . ESTADO_PROFORMA_SQL . " AS estadoActual
+            FROM proformas WHERE userId = ? ORDER BY fechaEmision DESC, idProforma DESC LIMIT 5
+        ");
+        $consulta->execute([$idDetalle]);
+        $proformasUsuario = $consulta->fetchAll(PDO::FETCH_ASSOC);
+        $consulta = $conexion->prepare("
+            SELECT fechaRegistro, Accion, Descripcion FROM bitacora
+            WHERE Modulo = 'Usuarios' AND idRegistro = ? ORDER BY idBitacora DESC LIMIT 8
+        ");
+        $consulta->execute([$idDetalle]);
+        $actividadUsuario = $consulta->fetchAll(PDO::FETCH_ASSOC);
+    }
 } catch (PDOException $e) {
     error_log($e->getMessage());
     responderError(503, "No se pudo cargar el listado. Inténtelo nuevamente.");
@@ -111,6 +169,7 @@ try {
                 <h1>Gestión de usuarios</h1>
             </div>
 
+            <?php if (!$detalleUsuario): ?>
             <!-- Indicadores -->
             <div class="row g-3 mb-4">
 
@@ -171,8 +230,15 @@ try {
             </div>
 
 
+            <?php endif; ?>
             <?= $mensajes ?>
 
+            <?php if ($detalleUsuario): ?>
+                <?php require __DIR__ . "/../includes/detalleUsuarioAdmin.php"; ?>
+            <?php else: ?>
+            <?php if ($idDetalle): ?>
+                <p class="alert alert-warning" role="alert">Esta cuenta ya no está disponible.</p>
+            <?php endif; ?>
 
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
 
@@ -186,10 +252,36 @@ try {
 
             </div>
 
+            <form method="GET" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                <label>Correo electrónico
+                    <input type="search" class="form-control" name="buscar" maxlength="100" value="<?= htmlspecialchars($buscar) ?>">
+                </label>
+                <label>Rol
+                    <select name="rol" class="form-select">
+                        <option value="">Todos</option>
+                        <?php foreach (["Administrador", "Cliente"] as $rol): ?>
+                            <option <?= $rolFiltro === $rol ? "selected" : "" ?>><?= $rol ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <label>Estado
+                    <select name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <?php foreach (["Habilitado", "Deshabilitado"] as $opcion): ?>
+                            <option <?= $estadoFiltro === $opcion ? "selected" : "" ?>><?= $opcion ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-outline-dark">Filtrar</button>
+                <?php if ($filtros): ?>
+                    <a href="usuarios.php" class="btn btn-outline-secondary">Limpiar</a>
+                <?php endif; ?>
+            </form>
+
             <!-- Lista de usuarios -->
             <div class="crud-card">
 
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0">
 
                     <table class="table crud-table table-hover align-middle mb-0">
 
@@ -210,7 +302,7 @@ try {
 
                                 <tr>
                                     <td colspan="6" class="text-center py-4">
-                                        No hay usuarios registrados.
+                                        <?= $filtros ? "No hay usuarios que coincidan con los filtros." : "No hay usuarios registrados." ?>
                                     </td>
                                 </tr>
 
@@ -230,16 +322,16 @@ try {
                                 <tr>
 
 
-                                    <td class="text-muted">
+                                    <td class="text-muted text-nowrap">
                                         #<?= $idUsuario ?>
                                     </td>
 
 
                                     <td>
                                         <div class="usuario-tabla-info">
-                                            <span class="fw-semibold">
+                                            <a class="fw-semibold" title="<?= htmlspecialchars($datos->email) ?>" href="<?= htmlspecialchars("usuarios.php?" . http_build_query([...$filtros, "detalle" => $idUsuario])) ?>">
                                                 <?= htmlspecialchars($datos->email) ?>
-                                            </span>
+                                            </a>
                                         </div>
                                     </td>
 
@@ -260,7 +352,7 @@ try {
                                     </td>
 
 
-                                    <td>
+                                    <td class="text-nowrap">
                                         <?= htmlspecialchars((string) $datos->registerDate) ?>
                                     </td>
 
@@ -268,15 +360,10 @@ try {
                                     <td>
                                         <div class="crud-acciones">
 
-                                            <button type="button"
-                                                class="accion-btn accion-editar"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#modalEditar<?= $idUsuario ?>"
-                                                title="Editar usuario"
-                                                aria-label="Editar usuario">
-
-                                                <i class="fa-solid fa-pen-to-square"></i>
-                                            </button>
+                                            <a class="btn btn-outline-dark btn-sm"
+                                                href="<?= htmlspecialchars("usuarios.php?" . http_build_query([...$filtros, "detalle" => $idUsuario])) ?>">
+                                                Gestionar
+                                            </a>
 
 
                                             <form method="POST"
@@ -341,6 +428,7 @@ try {
 
             </div>
 
+            <?php endif; ?>
         </main>
 
     </div>
@@ -479,8 +567,9 @@ try {
 
     <!-- Editar usuarios -->
 
-    <?php foreach ($usuarios as $datos) {
+    <?php if ($detalleUsuario) {
 
+        $datos = $detalleUsuario;
         $idUsuario = (int) $datos->userId;
     ?>
 

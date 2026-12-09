@@ -1,0 +1,290 @@
+.pagina-historial {
+    margin: 0;
+    background: var(--it-background);
+    color: var(--it-text);
+}
+
+.historial {
+    width: min(100% - 2rem, 58rem);
+    margin: 0 auto;
+    padding: clamp(1.5rem, 4vw, 3rem) 0 4rem;
+}
+
+.historial h1 {
+    margin: 0 0 1.25rem;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+}
+
+.historial h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.125rem;
+}
+
+.historial-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.historial-filtros a {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--it-border);
+    border-radius: 1rem;
+    background: var(--it-surface);
+    color: var(--it-text);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.historial-filtros a[aria-current="page"] {
+    background: var(--it-primary);
+    color: var(--it-surface);
+}
+
+.historial-aviso,
+.historial-entrega {
+    padding: 1rem;
+    margin: 0 0 1.25rem;
+    border: 1px solid var(--it-border);
+    border-radius: 0.75rem;
+    background: var(--it-soft-neutral);
+}
+
+.historial-entrega .historial-datos {
+    margin: 0.75rem 0;
+}
+
+.historial-entrega p {
+    margin: 0;
+}
+
+.historial-direccion {
+    flex-basis: 100%;
+    white-space: pre-line;
+}
+
+.historial-envio-nota {
+    color: var(--it-text-secondary);
+    font-size: 0.875rem;
+    text-align: right;
+}
+
+.historial-cancelar {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--it-border);
+}
+
+.historial-cancelar summary {
+    width: fit-content;
+    color: var(--it-danger-text);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.historial-cancelar .historial-boton {
+    margin-top: 0;
+    background: var(--it-danger-text);
+}
+
+.historial-lista,
+.historial-productos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.historial-lista {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.historial-lista a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(8rem, auto) auto;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--it-border);
+    border-radius: 0.85rem;
+    background: var(--it-surface);
+    color: inherit;
+    text-decoration: none;
+}
+
+.historial-lista a:hover,
+.historial-lista a:focus-visible {
+    border-color: var(--it-primary-active);
+}
+
+.historial-lista time,
+.historial-productos span {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--it-text-secondary);
+    font-size: 0.875rem;
+}
+
+.historial-estado {
+    justify-self: start;
+    padding: 0.25rem 0.6rem;
+    border-radius: 1rem;
+    background: var(--it-soft-neutral);
+    color: var(--it-text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 750;
+}
+
+.estado-positivo {
+    background: var(--it-success-soft);
+    color: var(--it-success-text);
+}
+
+.estado-pendiente {
+    background: var(--it-warning-soft);
+    color: var(--it-warning-text);
+}
+
+.estado-cancelado {
+    background: var(--it-danger-soft);
+    color: var(--it-danger-text);
+}
+
+.historial-monto,
+.historial-totales dd {
+    text-align: right;
+}
+
+.historial-flecha {
+    font-size: 1.4rem;
+}
+
+.historial-documento,
+.historial-vacio {
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 1px solid var(--it-border);
+    border-radius: 1rem;
+    background: var(--it-surface);
+}
+
+.historial-volver {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: var(--it-primary-active);
+    font-weight: 700;
+}
+
+.historial :is(p, dd) a:not(.historial-boton) {
+    color: var(--it-primary-active);
+    font-weight: 650;
+    text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+    text-underline-offset: 0.17em;
+}
+
+.historial :is(p, dd) a:not(.historial-boton):hover {
+    color: var(--it-primary);
+    text-decoration-color: currentColor;
+}
+
+.historial-encabezado,
+.historial-datos,
+.historial-productos li,
+.historial-totales > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+}
+
+.historial-encabezado h1 {
+    margin: 0;
+}
+
+.historial-datos {
+    justify-content: flex-start;
+    gap: 0.75rem 2rem;
+    margin: 1.25rem 0 2rem;
+}
+
+.historial-datos dt {
+    color: var(--it-text-secondary);
+    font-size: 0.875rem;
+}
+
+.historial dd {
+    margin: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.historial-productos li {
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--it-border);
+    overflow-wrap: anywhere;
+}
+
+.historial-totales {
+    max-width: 22rem;
+    margin: 1rem 0 0 auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--it-border);
+}
+
+.historial-totales > div + div {
+    margin-top: 0.4rem;
+}
+
+.historial-boton {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.65rem 1rem;
+    border: 0;
+    border-radius: 0.55rem;
+    background: var(--it-primary);
+    color: var(--it-surface);
+    font: inherit;
+    font-weight: 750;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+@media (max-width: 480px) {
+    .historial-lista a {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .historial-estado {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .historial-flecha {
+        display: none;
+    }
+}
+
+@media print {
+    .pagina-historial .header,
+    .historial-volver,
+    .historial-boton {
+        display: none;
+    }
+
+    .pagina-historial,
+    .historial-documento {
+        background: white;
+    }
+
+    .historial {
+        width: 100%;
+        padding: 0;
+    }
+
+    .historial-documento {
+        border: 0;
+    }
+}

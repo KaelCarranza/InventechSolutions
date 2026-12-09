@@ -39,7 +39,7 @@
 }
 
 body {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--it-font);
 
     background: var(--background);
     color: var(--text);
@@ -55,7 +55,7 @@ body {
     top: 0;
     z-index: 1000;
 
-    min-height: 80px;
+    min-height: 72px;
 
     background: var(--primary);
     color: var(--header-text);
@@ -64,12 +64,12 @@ body {
     align-items: center;
     justify-content: space-between;
 
-    padding: 14px 5%;
-    gap: 25px;
+    padding: 12px clamp(16px, 4vw, 64px);
+    gap: 16px;
 
     border-bottom: 1px solid var(--it-light-overlay);
 
-    box-shadow: 0 3px 12px rgba(23, 59, 48, 0.10);
+    box-shadow: 0 3px 12px rgba(24, 24, 24, 0.12);
 
     flex-wrap: wrap;
 }
@@ -104,8 +104,8 @@ body {
     align-items: center;
     justify-content: center;
 
-    background: var(--it-light-overlay);
-    color: var(--it-surface);
+    background: var(--it-soft);
+    color: var(--it-primary-active);
 
     border-radius: 12px;
 
@@ -158,7 +158,7 @@ body {
     align-items: center;
     gap: 8px;
 
-    padding: 12px 15px;
+    padding: 9px 12px;
 
     color: var(--header-text);
 
@@ -181,8 +181,10 @@ body {
 
 /* OPCIÓN SELECCIONADA */
 
-.header .nav a.active {
-    background: var(--primary-active);
+.header .nav a.active,
+.header .nav a[aria-current="page"] {
+    background: var(--primary-hover);
+    box-shadow: inset 0 -2px var(--accent);
     color: var(--it-surface);
 
     font-weight: 600;
@@ -207,7 +209,7 @@ body {
 =================================== */
 
 .header .nav .nav-admin {
-    background: var(--primary-active);
+    border: 1px solid var(--it-light-overlay);
     color: var(--it-surface);
 
     font-weight: 600;
@@ -226,7 +228,7 @@ body {
 .header .header-acciones {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 10px;
 }
 
 
@@ -235,6 +237,7 @@ body {
 =================================== */
 
 .header .carrito-icono {
+    position: relative;
     width: 42px;
     height: 42px;
 
@@ -245,7 +248,7 @@ body {
     background: var(--it-light-overlay-subtle);
     color: var(--header-text);
 
-    font-size: 21px;
+    font-size: 18px;
 
     text-decoration: none;
 
@@ -260,6 +263,25 @@ body {
     color: var(--it-surface);
 }
 
+.header .carrito-icono[aria-current="page"] {
+    box-shadow: inset 0 -2px var(--accent);
+}
+
+.header .carrito-contador {
+    position: absolute;
+    top: -4px;
+    right: -5px;
+    min-width: 19px;
+    padding: 2px 4px;
+    border: 1px solid var(--primary);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--primary);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+}
 
 /* ===================================
    BOTONES LOGIN Y LOGOUT
@@ -311,15 +333,15 @@ body {
 /* CERRAR SESIÓN */
 
 .header .btn-logout {
-    background: var(--danger);
+    background: transparent;
     color: var(--it-surface);
 
-    border: 1px solid var(--danger);
+    border: 1px solid var(--it-light-overlay);
 }
 
 .header .btn-logout:hover {
-    background: var(--danger-hover);
-    border-color: var(--danger-hover);
+    background: var(--primary-hover);
+    border-color: var(--header-muted);
 
     color: var(--it-surface);
 }
@@ -350,7 +372,8 @@ body {
    ACCESIBILIDAD
 =================================== */
 
-.header a:focus-visible {
+.header a:focus-visible,
+.header button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
@@ -363,20 +386,22 @@ body {
 @media (max-width: 768px) {
 
     .header {
-        flex-direction: column;
-        align-items: stretch;
-
-        padding: 16px 20px;
-        gap: 18px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 10px 16px;
+        gap: 8px 12px;
     }
 
     .header .marca {
-        justify-content: center;
+        justify-self: start;
     }
 
     .header .nav {
-        justify-content: center;
-        gap: 6px;
+        grid-column: 1 / -1;
+        grid-row: 2;
+        gap: 4px;
+        padding-top: 6px;
+        border-top: 1px solid var(--it-light-overlay);
     }
 
     .header .nav a {
@@ -385,8 +410,8 @@ body {
     }
 
     .header .header-acciones {
-        justify-content: center;
-        flex-wrap: wrap;
+        grid-column: 2;
+        grid-row: 1;
     }
 
 }
@@ -399,7 +424,7 @@ body {
 @media (max-width: 480px) {
 
     .header {
-        padding: 14px;
+        padding: 10px 12px;
     }
 
     .header .logo-texto h2 {
@@ -455,4 +480,69 @@ body {
 
 .logo-icono {
     color: var(--it-accent);
+}
+.aviso-carrito {
+    position: fixed;
+    z-index: 1100;
+    right: clamp(1rem, 3vw, 2rem);
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    max-width: min(26rem, calc(100vw - 2rem));
+    padding: 0.9rem 1.15rem;
+    border: 1px solid var(--it-border);
+    border-left: 4px solid var(--it-success);
+    border-radius: 0.75rem;
+    background: var(--it-surface);
+    color: var(--it-text);
+    box-shadow: 0 10px 28px rgba(24, 24, 24, 0.14);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(0.5rem);
+    transition: opacity 180ms ease, transform 220ms ease-out;
+}
+
+.aviso-carrito-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.aviso-carrito[data-tipo="warning"] {
+    border-left-color: var(--it-warning);
+}
+
+.aviso-carrito[data-tipo="danger"] {
+    border-left-color: var(--it-danger);
+}
+
+.aviso-carrito[data-tipo="success"] {
+    background: var(--it-success-text);
+    color: var(--it-surface);
+    border-color: var(--it-success-text);
+    border-left-color: var(--it-success-border);
+    font-weight: 600;
+}
+
+form[data-agregar] button.carrito-agregado {
+    background: var(--it-success-text);
+    border-color: var(--it-success-text);
+    color: var(--it-surface);
+    animation: confirmar-carrito 260ms ease-out;
+}
+
+@keyframes confirmar-carrito {
+    0% { transform: scale(0.96); }
+    55% { transform: scale(1.035); }
+    100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aviso-carrito {
+        transform: none;
+        transition: none;
+    }
+
+    form[data-agregar] button.carrito-agregado {
+        animation: none;
+    }
 }

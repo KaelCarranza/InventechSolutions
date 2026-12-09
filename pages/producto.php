@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . "/../auth/sesion.php";
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../controllers/pedidos/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/../controllers/carrito/carrito.php";
 iniciarSesionInventech();
 $id = filter_var($_GET["id"] ?? null, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
@@ -82,7 +84,7 @@ if ($producto) {
                     <div class="pd-precio"><?= formatearColones((int)round((float)$producto['Precio'] * 100)) ?></div>
                     <div class="pd-stock <?= $stock > 0 ? 'pd-disponible' : 'pd-agotado' ?>"><i class="fa-solid <?= $stock > 0 ? 'fa-circle-check' : 'fa-circle-xmark' ?>" aria-hidden="true"></i> <?= $stock > 0 ? $stock . ' unidades disponibles' : 'Producto agotado' ?></div>
                     <?php if ($enCarrito > 0): ?><p class="pd-nota">Ya tienes <?= $enCarrito ?> unidades en tu carrito.</p><?php endif; ?>
-                    <form class="pd-compra" method="POST" action="<?= BASE_URL ?>controllers/carrito/accionCarrito.php">
+                    <form class="pd-compra" method="POST" action="<?= BASE_URL ?>controllers/carrito/accionCarrito.php" data-agregar>
                         <input type="hidden" name="csrf_auth" value="<?= escapar($tokenCarrito) ?>">
                         <input type="hidden" name="accion" value="agregar">
                         <input type="hidden" name="idProducto" value="<?= (int)$id ?>">
@@ -90,7 +92,7 @@ if ($producto) {
                         <div><label for="pd-cantidad">Cantidad</label>
                             <div class="pd-selector"><button type="button" data-pd-paso="-1" aria-label="Disminuir cantidad" <?= $maximo ? '' : 'disabled' ?>>−</button><input id="pd-cantidad" type="number" name="cantidad" min="1" max="<?= max(1, $maximo) ?>" value="1" required <?= $maximo ? '' : 'disabled' ?>><button type="button" data-pd-paso="1" aria-label="Aumentar cantidad" <?= $maximo ? '' : 'disabled' ?>>+</button></div>
                         </div>
-                        <button type="submit" class="pd-btn" <?= $maximo ? '' : 'disabled' ?>><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> <?= $stock < 1 ? 'Agotado' : ($maximo < 1 ? 'Límite en carrito' : 'Agregar al carrito') ?></button>
+                        <button type="submit" class="pd-btn" <?= $maximo ? '' : 'disabled' ?>><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> <span data-etiqueta-agregar><?= $stock < 1 ? 'Agotado' : ($maximo < 1 ? 'Límite en carrito' : 'Agregar al carrito') ?></span></button>
                     </form>
                     <a class="pd-btn pd-secundario" href="<?= BASE_URL ?>pages/carrito.php">Ver mi carrito <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                     <div class="pd-beneficios">
@@ -129,7 +131,7 @@ if ($producto) {
                 </section><?php endif; ?>
         <?php endif; ?>
     </main>
-    <script src="<?= BASE_URL ?>js/producto-detalle.js"></script>
+    <script src="<?= BASE_URL ?>js/producto-Detalle.js"></script>
 </body>
 
 </html>

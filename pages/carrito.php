@@ -2,6 +2,8 @@
 
 require_once __DIR__ . "/../auth/sesion.php";
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../controllers/pedidos/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/../controllers/carrito/carrito.php";
 
 iniciarSesionInventech();
@@ -27,6 +29,8 @@ $tokenCarrito = tokenAutenticacion("carrito");
 $tokenCheckout = tokenAutenticacion("checkout");
 $_SESSION["claveCheckout"] ??= bin2hex(random_bytes(32));
 $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
+$datosCheckout = $_SESSION["datosCheckout"] ?? [];
+unset($_SESSION["datosCheckout"]);
 
 ?>
 <!DOCTYPE html>
@@ -145,7 +149,7 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
                                 <?= formatearColones($linea["subtotal"]) ?>
                             </div>
 
-                            <form action="<?= $accionCarrito ?>" method="POST" data-carrito-form>
+                            <form action="<?= $accionCarrito ?>" method="POST" class="carrito-quitar" data-carrito-form>
                                 <input type="hidden" name="csrf_auth" value="<?= $tokenCarrito ?>">
                                 <input type="hidden" name="accion" value="quitar">
                                 <input type="hidden" name="idProducto" value="<?= $linea["idProducto"] ?>">
@@ -181,31 +185,53 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
                     </div>
 
                     <div class="carrito-resumen-fila carrito-resumen-total">
-                        <span>Total</span>
+                        <span>Subtotal de productos</span>
                         <span class="js-total"><?= formatearColones($total) ?></span>
                     </div>
 
                     <?php if ($rolSesion === "Cliente"): ?>
 
-                        <form action="<?= BASE_URL ?>controllers/pedidos/confirmarCompra.php" method="POST">
+                        <form action="<?= BASE_URL ?>controllers/pedidos/confirmarCompra.php" method="POST" class="carrito-checkout">
                             <input type="hidden" name="csrf_auth" value="<?= $tokenCheckout ?>">
                             <input type="hidden" name="claveCheckout" value="<?= $_SESSION["claveCheckout"] ?>">
+                            <input type="hidden" name="totalEsperado" value="<?= $total ?>">
 
-                            <label for="metodoPago" class="carrito-etiqueta">Método de pago</label>
-                            <select name="metodoPago" id="metodoPago" class="form-select" required>
-                                <option value="Efectivo">Efectivo</option>
-                                <option value="Tarjeta">Tarjeta</option>
+                            <h3>Contacto y entrega</h3>
+                            <label for="nombreContacto" class="carrito-etiqueta">Nombre de contacto</label>
+                            <input name="nombreContacto" id="nombreContacto" class="form-control" autocomplete="name"
+                                maxlength="120" value="<?= escapar($datosCheckout["nombreContacto"] ?? "") ?>" required>
+                            <label for="telefonoContacto" class="carrito-etiqueta">Teléfono</label>
+                            <input name="telefonoContacto" id="telefonoContacto" class="form-control" type="tel" autocomplete="tel"
+                                maxlength="25" value="<?= escapar($datosCheckout["telefonoContacto"] ?? "") ?>" required>
+                            <label for="tipoEntrega" class="carrito-etiqueta">¿Cómo lo quieres recibir?</label>
+                            <select name="tipoEntrega" id="tipoEntrega" class="form-select" required>
+                                <option value="">Elige una modalidad</option>
+                                <option value="Retiro" <?= ($datosCheckout["tipoEntrega"] ?? "") === "Retiro" ? "selected" : "" ?>>Retiro por coordinar</option>
+                                <option value="Envio" <?= ($datosCheckout["tipoEntrega"] ?? "") === "Envio" ? "selected" : "" ?>>Envío por coordinar</option>
                             </select>
+                            <div data-direccion-entrega>
+                                <label for="direccionEntrega" class="carrito-etiqueta">Dirección para envío</label>
+                                <textarea name="direccionEntrega" id="direccionEntrega" class="form-control" autocomplete="street-address"
+                                    maxlength="500" rows="3" placeholder="Provincia, cantón, distrito y señas"><?= escapar($datosCheckout["direccionEntrega"] ?? "") ?></textarea>
+                            </div>
+
+                            <label for="metodoPago" class="carrito-etiqueta">Medio de pago preferido</label>
+                            <select name="metodoPago" id="metodoPago" class="form-select" required>
+                                <option value="">Elige cómo prefieres pagar</option>
+                                <option value="Efectivo" <?= ($datosCheckout["metodoPago"] ?? "") === "Efectivo" ? "selected" : "" ?>>Efectivo</option>
+                                <option value="Tarjeta" <?= ($datosCheckout["metodoPago"] ?? "") === "Tarjeta" ? "selected" : "" ?>>Tarjeta</option>
+                            </select>
+                            <p class="carrito-nota checkout-aclaracion">Reservamos los productos por <?= HORAS_RESERVA_PEDIDO ?> horas. Al enviar el pedido no se realiza ningún cobro. La tienda te contactará para confirmar el pago, la entrega y cualquier costo de envío.</p>
 
                             <button type="submit" id="btn-confirmar" class="carrito-btn carrito-btn-primario carrito-btn-bloque" <?= $problemas ? "disabled" : "" ?>>
-                                Confirmar pedido
+                                Enviar pedido
                                 <i class="fa-solid fa-arrow-right"></i>
                             </button>
 
                             <p class="carrito-nota" id="carrito-nota-checkout">
                                 <?= $problemas
                                     ? "Ajusta las cantidades marcadas para poder continuar."
-                                    : "El pedido queda Pendiente hasta confirmar el pago." ?>
+                                    : "" ?>
                             </p>
                         </form>
 

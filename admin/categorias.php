@@ -13,12 +13,17 @@ $mensajes = ob_get_clean();
 $reabrirRegistro = isset($_POST["btnInsertarCategoria"]) && !str_contains($mensajes, "alert-success");
 $nombreRegistro = $reabrirRegistro ? mb_substr(textoEntrada($_POST["Nombre"] ?? null), 0, 300) : "";
 $descripcionRegistro = $reabrirRegistro ? mb_substr(textoEntrada($_POST["Descripcion"] ?? null), 0, 1200) : "";
+$buscar = is_string($_GET["buscar"] ?? null) ? mb_substr(trim($_GET["buscar"]), 0, 100) : "";
 try {
-    // Consultar categorías
-    $sql = $conexion->query("SELECT * FROM categorias ORDER BY idCategoria DESC");
+    $where = $buscar !== "" ? "WHERE c.Nombre LIKE ? ESCAPE '!'" : "";
+    $sql = $conexion->prepare("
+        SELECT c.*, (SELECT COUNT(*) FROM productos p WHERE p.idCategoria = c.idCategoria) AS cantidadProductos
+        FROM categorias c $where ORDER BY c.idCategoria DESC
+    ");
+    $sql->execute($buscar !== "" ? ["%" . strtr($buscar, ["!" => "!!", "%" => "!%", "_" => "!_"]) . "%"] : []);
     $categorias = $sql->fetchAll(PDO::FETCH_OBJ);
 
-    $totalCategorias = count($categorias);
+    $totalCategorias = (int) $conexion->query("SELECT COUNT(*) FROM categorias")->fetchColumn();
 } catch (PDOException $e) {
     error_log($e->getMessage());
     responderError(503, "No se pudo cargar el listado. Inténtelo nuevamente.");
@@ -80,22 +85,30 @@ try {
                     <i class="fa-solid fa-plus me-2"></i>Agregar categoría
                 </button>
             </div>
+            <form method="GET" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                <label>Nombre de la categoría
+                    <input type="search" class="form-control" name="buscar" maxlength="100" value="<?= htmlspecialchars($buscar) ?>">
+                </label>
+                <button class="btn btn-outline-dark" type="submit">Buscar</button>
+                <?php if ($buscar !== ""): ?><a class="btn btn-outline-secondary" href="categorias.php">Limpiar</a><?php endif; ?>
+            </form>
             <!-- Lista de categorías -->
             <div class="crud-card">
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0">
                     <table class="table crud-table table-hover align-middle mb-0">
                         <thead>
                             <tr>
                                 <th>ID</th>
                                 <th>Nombre</th>
                                 <th>Descripción</th>
+                                <th>Productos</th>
                                 <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($categorias)) { ?>
                                 <tr>
-                                    <td colspan="4" class="text-center py-4">No hay categorías registradas.</td>
+                                    <td colspan="5" class="text-center py-4"><?= $buscar === "" ? "No hay categorías registradas." : "No se encontraron categorías." ?></td>
                                 </tr>
                             <?php } ?>
                             <?php foreach ($categorias as $datos) {
@@ -103,7 +116,7 @@ try {
                             ?>
                                 <tr>
 
-                                    <td class="text-muted">#<?= $idCategoria ?></td>
+                                    <td class="text-muted text-nowrap">#<?= $idCategoria ?></td>
 
                                     <td>
                                         <div class="categoria-info">
@@ -112,6 +125,13 @@ try {
                                     </td>
 
                                     <td class="descripcion-categoria"><?= htmlspecialchars($datos->Descripcion ?? "") ?></td>
+                                    <td>
+                                        <?php if ((int) $datos->cantidadProductos > 0): ?>
+                                            <a href="inventario.php?categoria=<?= $idCategoria ?>">Ver <?= (int) $datos->cantidadProductos ?> en inventario</a>
+                                        <?php else: ?>
+                                            <span class="text-muted">Sin productos</span>
+                                        <?php endif; ?>
+                                    </td>
 
                                     <td>
                                         <div class="crud-acciones">

@@ -8,7 +8,8 @@ function aplicarMovimientoInventario(
     int $cantidad,
     string $motivo,
     string $claveMovimiento,
-    ?int $idPedido = null
+    ?int $idPedido = null,
+    bool $devolucionCliente = false
 ): int {
 
     $motivo = trim($motivo);
@@ -87,13 +88,12 @@ function aplicarMovimientoInventario(
         throw new InvalidArgumentException("El estado del pedido no permite el movimiento.");
     }
 
-    // Los clientes solo pueden reservar productos
-    // pertenecientes a sus propios pedidos pendientes
+    // Un cliente solo puede reservar o devolver unidades de su propio pedido pendiente.
     if (!$esAdministrador) {
 
         if (
             $usuario["role"] !== "Cliente" ||
-            $tipo !== "Salida" ||
+            ($tipo === "Entrada" && !$devolucionCliente) ||
             $idPedido === null ||
             (int) $pedido["userId"] !== $userId ||
             $pedido["Estado"] !== "Pendiente"

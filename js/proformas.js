@@ -4,6 +4,9 @@ if (formularioProforma) {
     const lineas = document.getElementById("lineasProforma");
     const agregar = document.getElementById("agregarLineaProforma");
     const modelo = lineas.firstElementChild.cloneNode(true);
+    modelo.querySelector("select").selectedIndex = 0;
+    modelo.querySelector("input").value = "1";
+    modelo.querySelector(".form-text")?.remove();
     const subtotalVisible = document.getElementById("subtotalProforma");
     const impuestosVisibles = document.getElementById("impuestosProforma");
     const totalVisible = document.getElementById("totalProforma");
@@ -64,4 +67,7 @@ if (formularioProforma) {
         }
     });
     calcularProforma();
+    if (formularioProforma.hasAttribute("data-abrir-modal") && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(formularioProforma.closest(".modal")).show();
+    }
 }

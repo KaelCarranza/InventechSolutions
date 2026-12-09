@@ -3,7 +3,6 @@
     margin: 0;
     background: var(--it-background);
     color: var(--it-text);
-    font-family: Arial, Helvetica, sans-serif
 }
 
 .pd-contenedor {
@@ -121,6 +120,7 @@
 .pd-info h1 {
     font-size: clamp(26px, 3vw, 42px);
     font-weight: 800;
+    letter-spacing: -0.035em;
     line-height: 1.15;
     margin: 16px 0 10px;
     overflow-wrap: anywhere

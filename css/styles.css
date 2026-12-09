@@ -24,7 +24,7 @@
 }
 
 body {
-    font-family: Arial, sans-serif;
+    font-family: var(--it-font);
     background: var(--auth-background);
     color: var(--text);
 
@@ -33,6 +33,101 @@ body {
     justify-content: center;
     align-items: center;
     padding: 20px;
+}
+
+.pagina-login {
+    position: relative;
+    isolation: isolate;
+    background:
+        radial-gradient(ellipse at 95% 90%, #733414 0%, transparent 58%),
+        #1c1c20;
+}
+
+.pagina-login::before,
+.pagina-login::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+}
+
+.pagina-login::before {
+    background-image:
+        linear-gradient(to right, rgba(255, 222, 193, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 222, 193, 0.12) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(135deg, #000 5%, transparent 48%, #000 100%);
+}
+
+.pagina-login::after {
+    background:
+        radial-gradient(circle, #fbae77 0 3px, transparent 4px) 91% 20% / 10px 10px,
+        radial-gradient(circle, #fbae77 0 3px, transparent 4px) 76% 35% / 10px 10px,
+        radial-gradient(circle, #fbae77 0 3px, transparent 4px) 88% 72% / 10px 10px,
+        linear-gradient(#fbae77, #fbae77) 89% 20.5% / 15% 2px,
+        linear-gradient(#fbae77, #fbae77) 76% 28% / 2px 15%,
+        linear-gradient(#fbae77, #fbae77) 88% 72.5% / 20% 2px;
+    background-repeat: no-repeat;
+    opacity: 0.52;
+}
+
+.login-chip {
+    position: fixed;
+    z-index: -1;
+    top: 47%;
+    left: 14%;
+    display: grid;
+    place-items: center;
+    width: clamp(94px, 15vw, 225px);
+    aspect-ratio: 1;
+    border: 2px solid #b77a52;
+    border-radius: 18%;
+    background: #292528;
+    color: #d48450;
+    transform: translate(-50%, -50%) rotate(-14deg);
+    pointer-events: none;
+}
+
+.login-chip span {
+    display: grid;
+    place-items: center;
+    width: 62%;
+    aspect-ratio: 1;
+    border: 1px solid #76513c;
+    border-radius: 16%;
+    background: #211e20;
+}
+
+.login-chip span::before {
+    content: "";
+    width: 58%;
+    aspect-ratio: 1;
+    border: 1px solid #d48450;
+    border-radius: 18%;
+    background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(212, 132, 80, 0.35) 7px 8px);
+}
+
+.login-chip::before,
+.login-chip::after {
+    content: "";
+    position: absolute;
+    inset: -14% 14%;
+    z-index: -1;
+    background: repeating-linear-gradient(90deg, transparent 0 10%, currentColor 10% 15%);
+    mask-image: linear-gradient(#000 0 12%, transparent 12% 88%, #000 88%);
+}
+
+.login-chip::after {
+    transform: rotate(90deg);
+}
+
+@media (max-width: 700px) {
+    .login-chip {
+        top: 15%;
+        left: 8%;
+        opacity: 0.65;
+    }
 }
 
 /* Contenedor del login y registro */

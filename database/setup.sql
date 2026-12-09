@@ -29,7 +29,20 @@ CREATE TABLE `pedidos` (
   `Total` decimal(10,2) NOT NULL DEFAULT 0.00,
   `Estado` enum('Pendiente','Pagado','Enviado','Entregado','Cancelado') NOT NULL DEFAULT 'Pendiente',
   `fechaPedido` datetime NOT NULL DEFAULT current_timestamp(),
-  `metodoPago` text NOT NULL
+  `metodoPago` text NOT NULL,
+  `nombreContacto` varchar(120) DEFAULT NULL,
+  `telefonoContacto` varchar(25) DEFAULT NULL,
+  `tipoEntrega` enum('Retiro','Envio') DEFAULT NULL,
+  `direccionEntrega` varchar(500) DEFAULT NULL,
+  `reservaHasta` datetime DEFAULT NULL,
+  `fechaPago` datetime DEFAULT NULL,
+  `fechaEnvio` datetime DEFAULT NULL,
+  `transportista` varchar(100) DEFAULT NULL,
+  `guiaEnvio` varchar(100) DEFAULT NULL,
+  `fechaReembolso` datetime DEFAULT NULL,
+  `referenciaReembolso` varchar(150) DEFAULT NULL,
+  `motivoCancelacion` varchar(100) DEFAULT NULL,
+  KEY `idx_pedidos_reserva` (`Estado`, `reservaHasta`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `productos` (

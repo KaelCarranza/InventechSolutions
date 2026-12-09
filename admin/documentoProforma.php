@@ -24,6 +24,7 @@ if (!$proforma) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Proforma #<?= $id ?> | InvenTech Solutions</title>
     <link rel="stylesheet" href="../css/paleta.css">
+    <link rel="stylesheet" href="../css/crud.css">
     <style>
         body { margin: 0; background: var(--it-background); color: var(--it-text); font: 16px Arial, sans-serif; }
         main { max-width: 820px; margin: 2rem auto; padding: 2rem; background: var(--it-surface); }
@@ -52,7 +53,7 @@ if (!$proforma) {
         }
     </style>
 </head>
-<body>
+<body class="admin-documento">
     <main>
         <nav class="acciones" aria-label="Acciones del documento">
             <a href="proformas.php?detalle=<?= $id ?>">Volver al detalle</a>

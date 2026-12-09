@@ -2,6 +2,8 @@
 
 require_once __DIR__ . "/../auth/sesion.php";
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../controllers/pedidos/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/../controllers/carrito/carrito.php";
 
 iniciarSesionInventech();
@@ -156,7 +158,7 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
 
     <?php require_once __DIR__ . "/../includes/header.php"; ?>
 
-    <main class="catalogo">
+    <main class="catalogo" data-catalogo>
 
         <!-- ============ MENÚ DE CATEGORÍAS ============ -->
         <aside class="catalogo-menu">
@@ -210,9 +212,7 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
 
             <form method="GET" action="<?= BASE_URL ?>pages/productos.php" class="catalogo-filtros">
 
-                <?php if ($idCategoria): ?>
-                    <input type="hidden" name="categoria" value="<?= $idCategoria ?>">
-                <?php endif; ?>
+                <input type="hidden" name="categoria" value="<?= $idCategoria ?>" <?= $idCategoria ? "" : "disabled" ?>>
 
                 <div class="catalogo-buscador">
                     <i class="fa-solid fa-magnifying-glass"></i>
@@ -237,11 +237,13 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
                 <button type="submit" class="carrito-btn carrito-btn-primario">Buscar</button>
 
             </form>
+            <p class="catalogo-estado" data-catalogo-estado role="status"></p>
 
             <div id="catalogo-alerta" class="catalogo-alerta" aria-live="polite">
                 <?php require __DIR__ . "/../includes/alertaCarrito.php"; ?>
             </div>
 
+            <div class="catalogo-resultados" id="catalogo-resultados" tabindex="-1">
             <?php if (!$productos): ?>
 
                 <div class="inicio-vacio">
@@ -315,7 +317,7 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
                                     <input type="hidden" name="filtros" value="<?= escapar($queryActual) ?>">
 
                                     <button type="submit" class="inicio-btn inicio-btn-primary" <?= $stock > 0 ? "" : "disabled" ?>>
-                                        <?= $stock > 0 ? "Agregar al carrito" : "Agotado" ?>
+                                        <span data-etiqueta-agregar><?= $stock > 0 ? "Agregar al carrito" : "Agotado" ?></span>
                                         <i class="fa-solid fa-cart-plus"></i>
                                     </button>
                                 </form>
@@ -355,6 +357,7 @@ $accionCarrito = BASE_URL . "controllers/carrito/accionCarrito.php";
                 <?php endif; ?>
 
             <?php endif; ?>
+            </div>
 
         </section>
 

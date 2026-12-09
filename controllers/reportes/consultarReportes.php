@@ -1,21 +1,21 @@
 <?php
 
 function consultarVentasReporte(PDO $conexion, string $inicio, string $fin): array {
-    $filtro = "p.Estado IN ('Pagado', 'Enviado', 'Entregado') AND p.fechaPedido BETWEEN ? AND ?";
+    $filtro = "p.Estado IN ('Pagado', 'Enviado', 'Entregado') AND p.fechaPago BETWEEN ? AND ?";
     $parametros = [$inicio . " 00:00:00", $fin . " 23:59:59"];
 
     // Agrupar primero por pedido
     $consulta = $conexion->prepare("
         WITH ventas AS (
-            SELECT p.idPedido, p.fechaPedido, p.Total, COALESCE(SUM(d.cantidad), 0) AS unidades
+            SELECT p.idPedido, p.fechaPago, p.Total, COALESCE(SUM(d.cantidad), 0) AS unidades
             FROM pedidos p LEFT JOIN detallepedido d ON d.idPedido = p.idPedido
             WHERE $filtro
-            GROUP BY p.idPedido, p.fechaPedido, p.Total
+            GROUP BY p.idPedido, p.fechaPago, p.Total
         )
-        SELECT DATE(fechaPedido) AS fecha, SUM(Total) AS importe, COUNT(*) AS pedidos,
+        SELECT DATE(fechaPago) AS fecha, SUM(Total) AS importe, COUNT(*) AS pedidos,
             SUM(unidades) AS unidades, ROUND(AVG(Total), 2) AS ticket
         FROM ventas
-        GROUP BY DATE(fechaPedido) WITH ROLLUP
+        GROUP BY DATE(fechaPago) WITH ROLLUP
     ");
     $consulta->execute($parametros);
 

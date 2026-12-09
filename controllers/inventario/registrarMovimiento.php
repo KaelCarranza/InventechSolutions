@@ -44,6 +44,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     $_SESSION["resultadoMovimiento"] = $resultadoMovimiento;
-    header("Location: " . BASE_URL . "admin/inventario.php", true, 303);
+    $enfoque = filter_input(INPUT_GET, "producto", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
+    header("Location: " . BASE_URL . "admin/inventario.php" . ($enfoque ? "?producto=" . $enfoque : ""), true, 303);
     exit();
 }

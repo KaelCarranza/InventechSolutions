@@ -39,10 +39,13 @@ function registrarProforma(PDO $conexion, array $datos, string $clave): int {
     $idUsuario = null;
     if ($usuario !== "") {
         $idUsuario = filter_var($usuario, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
-        $consulta = $conexion->prepare("SELECT userId FROM users WHERE userId = ? AND role = 'Cliente' FOR UPDATE");
-        $consulta->execute([$idUsuario ?: 0]);
+        $consulta = $conexion->prepare("
+            SELECT userId FROM users WHERE userId = ? AND role = 'Cliente' AND email = ?
+            AND loginStatus = 'Habilitado' FOR UPDATE
+        ");
+        $consulta->execute([$idUsuario ?: 0, $correo]);
         if (!$consulta->fetchColumn()) {
-            throw new InvalidArgumentException("Seleccione un cliente registrado o deje la asociación vacía.");
+            throw new InvalidArgumentException("El correo debe coincidir con el del cliente habilitado seleccionado.");
         }
     }
 

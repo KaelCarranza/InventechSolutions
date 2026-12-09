@@ -6,7 +6,7 @@ require_once __DIR__ . "/../config/respuesta.php";
 const REVISION_SESION_SQL = "COALESCE((
     SELECT MAX(b.idBitacora) FROM bitacora b
     WHERE b.Modulo = 'Usuarios' AND b.idRegistro = u.userId
-      AND b.Accion IN ('Modificación', 'Habilitación', 'Deshabilitación', 'Eliminación')
+      AND b.Accion IN ('Modificación', 'Habilitación', 'Deshabilitación', 'Eliminación', 'Cierre de sesiones')
 ), 0)";
 
 function iniciarSesionInventech(): void {
@@ -53,7 +53,7 @@ function rolSesionActual(PDO $conexion): ?string {
 }
 
 // Destinos públicos a los que se puede volver tras iniciar sesión (?volver=...)
-const DESTINOS_VOLVER = ["index.php", "pages/carrito.php"];
+const DESTINOS_VOLVER = ["index.php", "pages/carrito.php", "pages/mis-pedidos.php", "pages/mis-proformas.php"];
 
 function destinoVolverSolicitado(): ?string {
     $volver = $_GET["volver"] ?? null;

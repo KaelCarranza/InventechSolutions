@@ -6,10 +6,12 @@ require_once __DIR__ . "/../config/db.php";
 
 $mensaje = "";
 $email = "";
+$volver = destinoVolverSolicitado();
+$enlaceRegistro = "registro.php" . ($volver === null ? "" : "?volver=" . rawurlencode($volver));
 try {
     $rol = rolSesionActual($conexion);
     if ($rol !== null) {
-        header("Location: " . destinoAutenticado($rol, destinoVolverSolicitado()), true, 303);
+        header("Location: " . destinoAutenticado($rol, $volver), true, 303);
         exit();
     }
 
@@ -45,7 +47,7 @@ try {
                     "revisionSesion" => (string) $usuario["revisionSesion"],
                     "carrito" => $carrito
                 ];
-                header("Location: " . destinoAutenticado($usuario["role"], destinoVolverSolicitado()), true, 303);
+                header("Location: " . destinoAutenticado($usuario["role"], $volver), true, 303);
                 exit();
             }
         }
@@ -77,7 +79,9 @@ try {
 
 </head>
 
-<body>
+<body class="pagina-login">
+
+    <div class="login-chip" aria-hidden="true"><span></span></div>
 
     <div class="contenedor">
 
@@ -165,10 +169,11 @@ try {
 
             <p>
                 ¿No tienes cuenta?
-                <a href="registro.php">Registrarse</a>
+                <a href="<?= htmlspecialchars($enlaceRegistro, ENT_QUOTES, "UTF-8") ?>">Registrarse</a>
             </p>
 
 
+            <p><a href="<?= BASE_URL ?>pages/ayuda.php?tema=acceso">¿Olvidaste tu contraseña?</a></p>
             <a href="../index.php" class="volver-tienda">
 
                 <i class="fa-solid fa-arrow-left"></i>

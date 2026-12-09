@@ -1,6 +1,16 @@
 /* Paleta central inventech solutions */
 
+@font-face {
+    font-family: Manrope;
+    src: url("../assets/fonts/manrope-variable.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+}
+
 :root {
+
+    --it-font: Manrope, system-ui, "Segoe UI", sans-serif;
 
     /* Colores principales */
     --it-primary: #181818;

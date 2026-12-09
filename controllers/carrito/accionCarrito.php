@@ -2,6 +2,8 @@
 
 require_once __DIR__ . "/../../auth/sesion.php";
 require_once __DIR__ . "/../../config/db.php";
+require_once __DIR__ . "/../pedidos/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/carrito.php";
 
 iniciarSesionInventech();
@@ -38,6 +40,7 @@ function responderJsonCarrito(?PDO $conexion, array $resultado, int $estado = 20
                 "excede" => $l["excede"]
             ], $detalle["lineas"]);
             $salida["total"] = formatearColones($detalle["total"]);
+            $salida["totalCentavos"] = $detalle["total"];
             $salida["unidades"] = contarCarrito();
             $salida["problemas"] = $detalle["problemas"];
         } catch (PDOException $e) {

@@ -149,43 +149,130 @@
 
 
 
-.crud-table {
+.admin-main a:not(.btn):not(.accion-btn),
+.admin-documento a:not(.btn) {
+    color: var(--it-primary-active);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+    text-underline-offset: 0.17em;
+}
+
+.admin-main a:not(.btn):not(.accion-btn):hover,
+.admin-documento a:not(.btn):hover {
+    color: var(--it-primary);
+    text-decoration-color: currentColor;
+}
+
+.admin-main a:focus-visible,
+.admin-main .table-responsive:focus-visible {
+    outline: 2px solid var(--it-primary-active);
+    outline-offset: 2px;
+}
+
+.admin-main .table-responsive,
+.admin-documento .table-responsive {
+    max-width: 100%;
+    border: 1px solid var(--it-border);
+    border-radius: 11px;
+    overflow-x: auto;
+}
+
+.admin-main .table,
+.admin-documento .table {
+    --bs-table-color: var(--it-text);
+    --bs-table-bg: var(--it-surface);
+    --bs-table-border-color: var(--it-border);
+    --bs-table-hover-bg: #fcf5ef;
+    margin-bottom: 0;
     font-size: 14px;
+    font-variant-numeric: tabular-nums;
 }
 
-.crud-table thead th {
-    background: var(--it-background);
-
+.admin-main .table thead th,
+.admin-documento .table thead th {
+    padding: 12px;
+    background: #f6f4f2;
     color: var(--it-text-secondary);
-
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-
-    padding: 15px 12px;
-
-    white-space: nowrap;
-
-    border-bottom: 1px solid var(--crud-border);
-}
-
-.crud-table tbody td {
-    padding: 16px 12px;
-
-    color: var(--it-text);
-
     border-bottom: 1px solid var(--it-border);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
-.crud-table tbody tr:last-child td {
-    border-bottom: none;
+.admin-main .table tbody :is(td, th),
+.admin-documento .table tbody :is(td, th) {
+    padding: 12px;
+    overflow-wrap: break-word;
 }
 
-.crud-table {
-    --bs-table-hover-bg: var(--it-background);
+.admin-main .table :is(.btn, .badge, .crud-acciones, .rol-badge, .usuario-tabla-estado, .usuario-tabla-info),
+.admin-documento .table :is(.btn, .badge) {
+    white-space: nowrap;
 }
 
+.admin-main .table .usuario-tabla-info a {
+    display: block;
+    max-width: 32ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-main .table tbody tr:hover > *,
+.admin-documento .table tbody tr:hover > * {
+    background-color: #fcf5ef;
+}
+
+.admin-main .table tbody tr:last-child > *,
+.admin-documento .table tbody tr:last-child > * {
+    border-bottom-width: 0;
+}
+
+.admin-main .table tfoot > tr > *,
+.admin-documento .table tfoot > tr > * {
+    background: #f8f7f5;
+    border-bottom-width: 0;
+    font-weight: 750;
+}
+
+.admin-main .table tfoot > tr:first-child > *,
+.admin-documento .table tfoot > tr:first-child > * {
+    border-top: 1px solid var(--it-border);
+}
+
+.admin-main .table .badge {
+    padding: 0.45em 0.65em;
+    border-radius: 999px;
+}
+
+.admin-main .admin-filtros > :is(.col, .col-sm, .col-6, .col-12, label) {
+    flex: 1 1 9rem;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+}
+
+.admin-main .admin-filtros :is(.col-12, .col-lg-4) {
+    flex-basis: 15rem;
+}
+
+.admin-main .admin-filtros .col-auto {
+    max-width: 100%;
+}
+
+.admin-main .admin-filtros :is(.form-control, .form-select) {
+    width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 575px) {
+    .admin-main .table thead th,
+    .admin-main .table tbody :is(td, th) {
+        padding: 9px;
+    }
+}
 
 /* Imágenes de productos */
 

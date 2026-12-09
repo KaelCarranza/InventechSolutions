@@ -11,11 +11,26 @@
     const vacio = document.querySelector("[data-carrito-vacio]");
     const botonConfirmar = document.getElementById("btn-confirmar");
     const notaCheckout = document.getElementById("carrito-nota-checkout");
+    const totalEsperado = raiz.querySelector('[name="totalEsperado"]');
+    const entrega = raiz.querySelector("#tipoEntrega");
+    const direccion = raiz.querySelector("#direccionEntrega");
+
+    if (entrega && direccion) {
+        const mostrarDireccion = () => {
+            const envio = entrega.value === "Envio";
+            direccion.closest("[data-direccion-entrega]").hidden = !envio;
+            direccion.required = envio;
+            direccion.disabled = !envio;
+        };
+        entrega.addEventListener("change", mostrarDireccion);
+        mostrarDireccion();
+    }
 
     let contadorEnvios = 0;     // número de la última petición enviada
     let ultimoAplicado = 0;     // número de la última respuesta ya mostrada
     let temporizadorAlerta = null;
-    const debounce = new WeakMap();
+    const debounce = new Map();
+    let peticionesPendientes = 0;
 
     function mostrarAlerta(tipo, mensaje) {
         if (!zonaAlerta) return;
@@ -88,6 +103,7 @@
         });
 
         raiz.querySelectorAll(".js-total").forEach((el) => (el.textContent = datos.total));
+        if (totalEsperado) totalEsperado.value = datos.totalCentavos;
         raiz.querySelectorAll(".js-unidades").forEach((el) => (el.textContent = datos.unidades));
         actualizarContadorHeader(datos.unidades);
 
@@ -99,11 +115,14 @@
         if (notaCheckout) {
             notaCheckout.textContent = datos.problemas
                 ? "Ajusta las cantidades marcadas para poder continuar."
-                : "El pedido queda Pendiente hasta confirmar el pago.";
+                : "";
         }
     }
 
     async function enviar(formulario) {
+        clearTimeout(debounce.get(formulario));
+        debounce.delete(formulario);
+        peticionesPendientes++;
         const datos = new FormData(formulario);
         const idEnviado = datos.get("idProducto");
         const cantidadEnviada = datos.get("cantidad");
@@ -128,12 +147,25 @@
         } catch (error) {
             mostrarAlerta("danger", "No se pudo conectar con el servidor. Inténtalo de nuevo.");
         } finally {
+            peticionesPendientes--;
             if (linea) linea.classList.remove("carrito-cargando");
         }
     }
 
     // Quitar, vaciar y actualizar (Enter) sin recargar
     raiz.addEventListener("submit", (evento) => {
+        if (evento.target.matches(".carrito-checkout")) {
+            const cantidadInvalida = raiz.querySelector('.carrito-cantidad input[name="cantidad"]:invalid');
+            if (cantidadInvalida || debounce.size || peticionesPendientes) {
+                evento.preventDefault();
+                if (cantidadInvalida) {
+                    cantidadInvalida.reportValidity();
+                } else {
+                    mostrarAlerta("warning", "Espera a que se actualicen las cantidades antes de enviar el pedido.");
+                }
+                return;
+            }
+        }
         const formulario = evento.target.closest("form[data-carrito-form]");
         if (!formulario) return;
         evento.preventDefault();
@@ -144,9 +176,15 @@
     function programarEnvio(formulario) {
         clearTimeout(debounce.get(formulario));
         debounce.set(formulario, setTimeout(() => {
+            debounce.delete(formulario);
             const entrada = formulario.querySelector('input[name="cantidad"]');
             // El máximo real lo decide el servidor (stock); aquí solo se descartan valores no numéricos
-            if (/^\d{1,2}$/.test(entrada.value)) enviar(formulario);
+            if (/^\d{1,2}$/.test(entrada.value)) {
+                enviar(formulario);
+            } else {
+                mostrarAlerta("warning", "Escribe una cantidad entera entre 0 y 99. Usa 0 para quitar el producto.");
+                entrada.reportValidity();
+            }
         }, 450));
     }
 

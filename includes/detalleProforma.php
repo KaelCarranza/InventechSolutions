@@ -7,7 +7,7 @@
     <dt class="col-sm-3">Vigente hasta</dt><dd class="col-sm-9"><?= htmlspecialchars($proforma["fechaVencimiento"]) ?></dd>
     <dt class="col-sm-3">Estado</dt><dd class="col-sm-9"><?= htmlspecialchars($proforma["estadoActual"]) ?></dd>
 </dl>
-<div class="table-responsive">
+<div class="table-responsive" tabindex="0">
     <table class="table align-middle">
         <thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Subtotal</th></tr></thead>
         <tbody>

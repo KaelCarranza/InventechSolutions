@@ -2,6 +2,8 @@
 require_once __DIR__ . "/../middlewares/protegerAdmin.php";
 require_once __DIR__ . "/../middlewares/protegerCsrfAdmin.php";
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../controllers/pedidos/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/../controllers/inventario/registrarMovimiento.php";
 
 $resultadoMovimiento = $_SESSION["resultadoMovimiento"] ?? null;
@@ -14,6 +16,8 @@ $idCategoria = filter_input(INPUT_GET, "categoria", FILTER_VALIDATE_INT, [
     "options" => ["min_range" => 1]
 ]) ?: 0;
 $disponibilidad = $_GET["disponibilidad"] ?? "";
+$idProductoFiltro = filter_input(INPUT_GET, "producto", FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]) ?: 0;
+$soloActivos = ($_GET["activo"] ?? null) === "1";
 $filtrosStock = [
     "existencias" => ["Con existencias", "p.Cantidad > 0"],
     "bajo" => ["Stock bajo (1 a 5)", "p.Cantidad BETWEEN 1 AND 5"],
@@ -71,20 +75,30 @@ try {
     if ($disponibilidad !== "") {
         $condiciones[] = $filtrosStock[$disponibilidad][1];
     }
+    if ($idProductoFiltro) {
+        $condiciones[] = "p.idProducto = ?";
+        $parametros[] = $idProductoFiltro;
+    }
+    if ($soloActivos) {
+        $condiciones[] = "p.Activo = 1";
+    }
     $where = $condiciones ? " WHERE " . implode(" AND ", $condiciones) : "";
     $sql = $conexion->prepare("
-        SELECT p.SKU, p.Producto, p.Cantidad, c.Nombre AS categoria
+        SELECT p.idProducto, p.SKU, p.Producto, p.Cantidad, c.Nombre AS categoria
         FROM productos p LEFT JOIN categorias c ON p.idCategoria = c.idCategoria
         $where ORDER BY p.Producto, p.SKU
     ");
     $sql->execute($parametros);
     $productos = $sql->fetchAll(PDO::FETCH_ASSOC);
 
-    $movimientos = $conexion->query("
+    $filtroMovimientos = $idProductoFiltro ? "WHERE idProducto = ?" : "";
+    $consulta = $conexion->prepare("
         SELECT skuProducto, nombreProducto, Tipo, Cantidad, cantidadAnterior,
             cantidadResultante, Motivo, correoAdministrador, fechaMovimiento
-        FROM movimientosinventario ORDER BY idMovimiento DESC
-    ")->fetchAll(PDO::FETCH_ASSOC);
+        FROM movimientosinventario $filtroMovimientos ORDER BY idMovimiento DESC
+    ");
+    $consulta->execute($idProductoFiltro ? [$idProductoFiltro] : []);
+    $movimientos = $consulta->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     error_log($e->getMessage());
     $errorInventario = "No se pudo cargar el inventario.";
@@ -237,7 +251,17 @@ try {
                             <?php } ?>
                         </div>
 
-                        <form method="GET" class="row g-2 align-items-end mb-3">
+                        <form method="GET" class="row g-2 align-items-end mb-3 admin-filtros">
+                            <?php if ($idProductoFiltro): ?>
+                                <input type="hidden" name="producto" value="<?= $idProductoFiltro ?>">
+                                <p class="small text-muted mb-0">Mostrando existencias y movimientos del producto #<?= $idProductoFiltro ?>.</p>
+                            <?php endif; ?>
+                            <div class="col-auto">
+                                <label class="form-check">
+                                    <input type="checkbox" class="form-check-input" name="activo" value="1" <?= $soloActivos ? "checked" : "" ?>>
+                                    <span class="form-check-label">Solo productos activos</span>
+                                </label>
+                            </div>
                             <div class="col-12 col-md">
                                 <label class="form-label" for="buscar">Nombre o SKU</label>
                                 <input class="form-control" id="buscar" name="buscar" value="<?= htmlspecialchars($busqueda) ?>">
@@ -268,7 +292,7 @@ try {
                             </div>
                         </form>
 
-                        <div class="table-responsive">
+                        <div class="table-responsive" tabindex="0">
                             <table class="table align-middle mb-0">
                                 <thead>
                                     <tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Cantidad disponible</th><th>Estado</th></tr>
@@ -283,7 +307,7 @@ try {
                                     ?>
                                         <tr>
                                             <td><?= htmlspecialchars($producto["SKU"]) ?></td>
-                                            <td><?= htmlspecialchars($producto["Producto"]) ?></td>
+                                            <td><a href="inventario.php?producto=<?= (int) $producto["idProducto"] ?>"><?= htmlspecialchars($producto["Producto"]) ?></a></td>
                                             <td><?= htmlspecialchars($producto["categoria"] ?? "Sin categoría") ?></td>
                                             <td><?= $disponible ?></td>
                                             <td><?= $estado ?></td>
@@ -297,8 +321,8 @@ try {
 
                 <section class="card crud-card border-0 shadow-sm mb-4">
                     <div class="card-body">
-                        <h2 class="h5 mb-3">Historial de movimientos</h2>
-                        <div class="table-responsive">
+                        <h2 class="h5 mb-3">Historial de movimientos<?= $idProductoFiltro ? " del producto" : "" ?></h2>
+                        <div class="table-responsive" tabindex="0">
                             <table class="table align-middle mb-0">
                                 <thead>
                                     <tr>
@@ -351,7 +375,7 @@ try {
                                 <select class="form-select" id="productoMovimiento" name="idProducto" required>
                                     <option value="">Seleccione un producto</option>
                                     <?php foreach ($opcionesProductos as $producto) { ?>
-                                        <option value="<?= (int) $producto["idProducto"] ?>">
+                                        <option value="<?= (int) $producto["idProducto"] ?>" <?= $idProductoFiltro === (int) $producto["idProducto"] ? "selected" : "" ?>>
                                             <?= htmlspecialchars($producto["SKU"] . " · " . $producto["Producto"]) ?>
                                         </option>
                                     <?php } ?>

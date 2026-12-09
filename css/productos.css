@@ -97,7 +97,8 @@
 
 .catalogo-encabezado h1 {
     font-size: 26px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: -0.035em;
     margin: 0;
 }
 
@@ -174,6 +175,36 @@
     margin: 12px 0 0;
 }
 
+.catalogo-estado:not(.catalogo-estado-error) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.catalogo-estado-error {
+    margin: 12px 0 0;
+    color: var(--it-danger-text);
+}
+
+.catalogo-resultados {
+    scroll-margin-top: 155px;
+    overflow-anchor: none;
+    transition: opacity 130ms ease;
+}
+
+.catalogo-resultados[aria-busy="true"] {
+    opacity: 0.64;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalogo-resultados {
+        transition: none;
+    }
+}
+
 /* ---------- Cuadrícula (3 columnas junto al menú) ---------- */
 
 .catalogo .productos-grid {
@@ -242,11 +273,17 @@
 }
 
 @media (max-width: 560px) {
-    .catalogo .productos-grid {
-        grid-template-columns: 1fr;
+    .catalogo {
+        padding-inline: 14px;
     }
 
     .catalogo-filtros .form-select {
         width: 100%;
+    }
+}
+
+@media (max-width: 380px) {
+    .catalogo .productos-grid {
+        grid-template-columns: 1fr;
     }
 }

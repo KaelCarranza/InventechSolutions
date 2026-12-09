@@ -2,8 +2,11 @@
 
 require_once __DIR__ . "/../../auth/sesion.php";
 require_once __DIR__ . "/../../config/db.php";
+require_once __DIR__ . "/vencerReservas.php";
+vencerReservas($conexion);
 require_once __DIR__ . "/../carrito/carrito.php";
 require_once __DIR__ . "/registrarPedido.php";
+require_once __DIR__ . "/datosEntrega.php";
 
 iniciarSesionInventech();
 
@@ -39,6 +42,13 @@ if ($rol !== "Cliente") {
 }
 
 $resultado = ["danger", "No se pudo registrar el pedido. Inténtelo nuevamente."];
+$leerCampo = static fn(string $campo): string => is_string($_POST[$campo] ?? null) ? trim($_POST[$campo]) : "";
+$nombre = $leerCampo("nombreContacto");
+$telefono = $leerCampo("telefonoContacto");
+$entrega = $leerCampo("tipoEntrega");
+$direccion = $entrega === "Envio" ? $leerCampo("direccionEntrega") : "";
+$metodo = $leerCampo("metodoPago");
+$totalEsperado = filter_input(INPUT_POST, "totalEsperado", FILTER_VALIDATE_INT, ["options" => ["min_range" => 0]]);
 
 try {
     $clave = $_POST["claveCheckout"] ?? null;
@@ -46,9 +56,12 @@ try {
         throw new InvalidArgumentException("El pedido ya se procesó o el formulario caducó. Revise su carrito.");
     }
 
-    $metodo = $_POST["metodoPago"] ?? "";
-    if (!is_string($metodo) || !in_array($metodo, METODOS_PAGO_TIENDA, true)) {
+    if (!in_array($metodo, METODOS_PAGO_TIENDA, true)) {
         throw new InvalidArgumentException("Seleccione un método de pago válido.");
+    }
+    $datosEntrega = validarDatosEntrega($_POST);
+    if ($totalEsperado === false || $totalEsperado === null) {
+        throw new InvalidArgumentException("Revisa el total del carrito antes de confirmar.");
     }
 
     $carrito = carritoSesion();
@@ -64,14 +77,23 @@ try {
         "userId" => $_SESSION["userId"],
         "responsableId" => $_SESSION["userId"],
         "metodoPago" => $metodo,
+        "totalEsperado" => $totalEsperado,
         "idProducto" => array_keys($carrito),
         "cantidad" => array_values($carrito)
     ], METODOS_PAGO_TIENDA);
 
+    $guardarEntrega = $conexion->prepare("
+        UPDATE pedidos SET nombreContacto = ?, telefonoContacto = ?, tipoEntrega = ?, direccionEntrega = ?,
+            reservaHasta = TIMESTAMPADD(HOUR, ?, fechaPedido)
+        WHERE idPedido = ?
+    ");
+    $guardarEntrega->execute([...$datosEntrega, HORAS_RESERVA_PEDIDO, $idPedido]);
     $conexion->commit();
 
-    unset($_SESSION["carrito"], $_SESSION["claveCheckout"]);
-    $resultado = ["success",  "¡Pedido #$idPedido registrado! Las unidades fueron reservadas. El pedido quedó Pendiente hasta confirmar el pago."];
+    unset($_SESSION["carrito"], $_SESSION["claveCheckout"], $_SESSION["datosCheckout"]);
+    $_SESSION["avisoMiPedido"] = [$idPedido, "Pedido registrado. Revisa los datos y el siguiente paso."];
+    header("Location: " . BASE_URL . "pages/mis-pedidos.php?id=" . $idPedido, true, 303);
+    exit();
 } catch (InvalidArgumentException $e) {
     $resultado = ["warning", $e->getMessage()];
 } catch (PDOException $e) {
@@ -83,5 +105,12 @@ try {
 }
 
 $_SESSION["resultadoCarrito"] = $resultado;
+$_SESSION["datosCheckout"] = [
+    "nombreContacto" => mb_substr($nombre, 0, 120),
+    "telefonoContacto" => substr($telefono, 0, 25),
+    "tipoEntrega" => $entrega,
+    "direccionEntrega" => mb_substr($direccion, 0, 500),
+    "metodoPago" => $metodo
+];
 header("Location: " . $destinoCarrito, true, 303);
 exit();

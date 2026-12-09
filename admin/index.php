@@ -18,8 +18,8 @@ try {
             (SELECT COUNT(*) FROM pedidos WHERE Estado = 'Pendiente') AS pendientes,
             (SELECT COALESCE(SUM(Total), 0) FROM pedidos
                 WHERE Estado IN ('Pagado','Enviado','Entregado')
-                  AND fechaPedido >= CAST(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01') AS DATE)
-                  AND fechaPedido < LAST_DAY(CURRENT_DATE()) + INTERVAL 1 DAY) AS ventas,
+                  AND fechaPago >= CAST(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01') AS DATE)
+                  AND fechaPago < LAST_DAY(CURRENT_DATE()) + INTERVAL 1 DAY) AS ventas,
             (SELECT COUNT(*) FROM proformas WHERE (" . ESTADO_PROFORMA_SQL . ") = 'Vigente') AS proformas
         FROM productos
     ");
@@ -121,6 +121,12 @@ try {
 
             <h1 class="mb-2">Bienvenido al panel administrativo</h1>
             <p class="admin-description mb-4">Consulta el estado de la tienda y accede a los módulos administrativos.</p>
+            <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Tareas de administración">
+                <a class="btn btn-outline-dark" href="pedidos.php?estado=Pendiente">Pedidos por confirmar</a>
+                <a class="btn btn-outline-dark" href="pedidos.php?estado=Pagado">Pedidos por entregar</a>
+                <a class="btn btn-outline-dark" href="proformas.php?estado=Vencida">Proformas vencidas</a>
+                <a class="btn btn-outline-dark" href="usuarios.php?rol=Cliente">Buscar clientes</a>
+            </nav>
 
             <?php if ($mensaje !== "") { ?>
 
@@ -164,13 +170,13 @@ try {
                                 <?php if (!$pedidosRecientes) { ?>
                                     <p class="admin-description mb-0">Todavía no hay pedidos registrados.</p>
                                 <?php } else { ?>
-                                    <div class="table-responsive">
+                                    <div class="table-responsive" tabindex="0">
                                         <table class="table align-middle mb-0">
                                             <thead><tr><th>Número</th><th>Cliente</th><th>Fecha de registro</th><th>Total</th><th>Estado</th></tr></thead>
                                             <tbody>
                                                 <?php foreach ($pedidosRecientes as $pedido) { ?>
                                                     <tr>
-                                                        <td><a href="pedidos.php?detalle=<?= (int) $pedido["idPedido"] ?>">#<?= (int) $pedido["idPedido"] ?></a></td>
+                                                        <td class="text-nowrap"><a href="pedidos.php?detalle=<?= (int) $pedido["idPedido"] ?>">#<?= (int) $pedido["idPedido"] ?></a></td>
                                                         <td><?= htmlspecialchars($pedido["email"]) ?></td>
                                                         <td class="text-nowrap"><?= htmlspecialchars($pedido["fechaPedido"]) ?></td>
                                                         <td><?= number_format((float) $pedido["Total"], 2, ",", ".") ?></td>

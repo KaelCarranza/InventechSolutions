@@ -8,7 +8,8 @@ function fechaValidaBitacora($valor): bool {
 
 $modulos = ["Usuarios", "Categorías", "Productos", "Inventario", "Pedidos", "Proformas"];
 $acciones = ["Registro", "Modificación", "Habilitación", "Deshabilitación", "Eliminación",
-    "Activación", "Desactivación", "Entrada", "Salida", "Cambio de estado", "Cancelación"];
+    "Activación", "Desactivación", "Entrada", "Salida", "Cambio de estado", "Cancelación", "Asociación", "Cierre de sesiones"];
+$rutasRegistros = ["Usuarios" => "usuarios.php", "Pedidos" => "pedidos.php", "Proformas" => "proformas.php"];
 $buscar = is_string($_GET["buscar"] ?? null) ? trim($_GET["buscar"]) : "";
 $modulo = in_array($_GET["modulo"] ?? "", $modulos, true) ? $_GET["modulo"] : "";
 $accion = in_array($_GET["accion"] ?? "", $acciones, true) ? $_GET["accion"] : "";
@@ -67,7 +68,13 @@ try {
         $pagina = min($pagina, $paginas);
         $offset = ($pagina - 1) * $porPagina;
         $consulta = $conexion->prepare("
-            SELECT fechaRegistro, correoAdministrador, Modulo, Accion, Descripcion, idRegistro
+            SELECT fechaRegistro, correoAdministrador, Modulo, Accion, Descripcion, idRegistro,
+                CASE Modulo
+                    WHEN 'Usuarios' THEN EXISTS (SELECT 1 FROM users u WHERE u.userId = bitacora.idRegistro)
+                    WHEN 'Pedidos' THEN EXISTS (SELECT 1 FROM pedidos p WHERE p.idPedido = bitacora.idRegistro)
+                    WHEN 'Proformas' THEN EXISTS (SELECT 1 FROM proformas f WHERE f.idProforma = bitacora.idRegistro)
+                    ELSE 0
+                END AS registroDisponible
             FROM bitacora $where
             ORDER BY fechaRegistro DESC, idBitacora DESC
             LIMIT $porPagina OFFSET $offset
@@ -114,7 +121,7 @@ $filtros = array_filter(compact("buscar", "modulo", "accion", "desde", "hasta"),
             <section class="card border-0 shadow-sm">
                 <div class="card-body">
                     <h2 class="h5 mb-3">Historial de actividades</h2>
-                    <form method="GET" class="row g-2 align-items-end mb-3">
+                    <form method="GET" class="row g-2 align-items-end mb-3 admin-filtros">
                         <div class="col-12 col-lg-4">
                             <label class="form-label" for="buscar">Correo o descripción</label>
                             <input class="form-control" id="buscar" name="buscar" value="<?= htmlspecialchars($buscar) ?>">
@@ -145,7 +152,7 @@ $filtros = array_filter(compact("buscar", "modulo", "accion", "desde", "hasta"),
                     <?php if ($error !== "") { ?>
                         <div class="alert alert-warning" role="alert"><?= htmlspecialchars($error) ?></div>
                     <?php } else { ?>
-                        <div class="table-responsive">
+                        <div class="table-responsive" tabindex="0">
                             <table class="table align-middle mb-0">
                                 <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Administrador</th><th scope="col">Módulo</th><th scope="col">Acción</th><th scope="col">Descripción</th><th scope="col">Registro</th></tr></thead>
                                 <tbody>
@@ -157,7 +164,14 @@ $filtros = array_filter(compact("buscar", "modulo", "accion", "desde", "hasta"),
                                             <td><?= htmlspecialchars($fila["Modulo"]) ?></td>
                                             <td><?= htmlspecialchars($fila["Accion"]) ?></td>
                                             <td><?= htmlspecialchars($fila["Descripcion"]) ?></td>
-                                            <td><?= $fila["idRegistro"] === null ? "—" : "#" . (int) $fila["idRegistro"] ?></td>
+                                            <td class="text-nowrap">
+                                                <?php $registro = (int) $fila["idRegistro"]; ?>
+                                                <?php if ($registro && $fila["registroDisponible"] && isset($rutasRegistros[$fila["Modulo"]])): ?>
+                                                    <a href="<?= $rutasRegistros[$fila["Modulo"]] ?>?detalle=<?= $registro ?>">#<?= $registro ?></a>
+                                                <?php else: ?>
+                                                    <?= $registro ? "#" . $registro : "—" ?>
+                                                <?php endif; ?>
+                                            </td>
                                         </tr>
                                     <?php } ?>
                                 </tbody>

@@ -1,11 +1,17 @@
 # Instalación, demostración e integración de InvenTech Solutions
 
-El panel administrativo incluye Inicio, Usuarios, Categorías, Productos, Inventario, Pedidos, Proformas, Reportes y Bitácora. El registro público, el inicio de sesión y el cierre de sesión permiten probar los roles Administrador y Cliente. El catálogo público, el carrito y el checkout corresponden a la siguiente integración del equipo.
+El panel administrativo incluye Inicio, Usuarios, Categorías, Productos, Inventario, Pedidos, Proformas, Reportes y Bitácora. El registro público, el inicio de sesión y el cierre de sesión permiten probar los roles Administrador y Cliente. Desde la tienda, el cliente puede consultar el catálogo, confirmar su compra y revisar sus pedidos y proformas.
 
 ## Instalar en XAMPP
 
 1. Coloca el proyecto en `htdocs/InventechSolutions`. Inicia Apache y MySQL. Conserva el nombre de la carpeta local o ajusta `BASE_URL` en `config/config.php`.
 2. En phpMyAdmin crea una base vacía con `utf8mb4`, selecciónala e importa `database/setup.sql`. El script crea nueve tablas y once claves foráneas. Los scripts individuales de `database/` sirven para actualizar instalaciones anteriores.
+
+   Si la base ya existe, ejecuta `database/pedidos_entrega.sql` y después `database/pedidos_seguimiento.sql` en esa base.
+
+   Configura `INVENTECH_CORREO_SOPORTE` en el entorno de PHP con el correo de atención de la tienda. Las consultas de pedidos y la recuperación de acceso usan ese canal. Verifica la identidad del solicitante antes de cambiar su contraseña desde Usuarios.
+
+   Las reservas en línea duran 48 horas. Al consultar la tienda o los pedidos, el sistema cancela las reservas vencidas y devuelve las unidades al inventario.
 3. Configura el host, el nombre de la base y la cuenta de conexión en `config/db.php`. Usa una cuenta local con permisos sobre esa base. Importa el DDL con una cuenta de administración de MariaDB. Mantén las credenciales reales y los respaldos fuera de los archivos compartidos.
 4. Habilita PDO MySQL, `mbstring`, `fileinfo` y sesiones PHP. Comprueba que Apache pueda escribir en el directorio de sesiones y en `assets/img/productos`. Bootstrap 5.3.3 y Font Awesome se cargan desde los recursos externos que ya usa el proyecto.
 
@@ -43,12 +49,12 @@ Son cuentas ficticias para un entorno local. La base incluye cuatro categorías,
 - El cierre de sesión se envía por POST con CSRF, destruye la sesión y elimina la cookie. La cookie es HttpOnly y SameSite Lax, y usa Secure cuando Apache indica HTTPS. Si se usa un proxy HTTPS, configúralo para que PHP reciba correctamente esa indicación.
 - Antes de publicar, considera limitar intentos de login por cuenta y origen. El cambio, la validación del despliegue HTTPS y la autorización de descargas públicas del documento de proforma quedan como tareas de integración.
 
-## Integrar la tienda pública
+## Flujos de la tienda pública
 
 | Flujo | Punto de integración |
 |---|---|
-| Catálogo | Consulta productos activos y categorías de la base común. Los enlaces públicos y el catálogo se conectarán desde el equipo responsable. |
-| Carrito y checkout | Define la sesión del carrito y la autorización del cliente. Consulta productos, precios y existencias en el servidor. Un carrito o pedido pendiente no reserva stock. |
+| Catálogo | Consulta productos activos y categorías de la base común. |
+| Carrito y checkout | El carrito guarda la selección en sesión. Al confirmar la compra, el servidor valida precios y existencias, guarda los datos de entrega y reserva las unidades del pedido. |
 | Pedidos | Reutiliza `registrarPedido()` con el cliente validado en el servidor. Guarda encabezado y detalle en la misma transacción y conserva los importes históricos. `cambiarEstadoPedido()` valida las transiciones y coordina los movimientos. |
 | Inventario | Usa `aplicarMovimientoInventario()` desde la misma transacción que confirma o cancela el pedido. La reposición solo corresponde a salidas registradas. Evita escribir `productos.Cantidad` desde el catálogo o el carrito. |
 | Proformas | Reutiliza `registrarProforma()` con o sin usuario asociado. Acuerda en el equipo la política pública de tasa y vigencia y aplícala en el servidor. La entrega del documento requiere un mecanismo público de acceso propio. |

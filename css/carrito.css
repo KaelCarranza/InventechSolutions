@@ -40,7 +40,8 @@ button.inicio-btn:disabled {
 
 .carrito-titulo {
     font-size: 28px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: -0.035em;
     margin: 0 0 8px;
     display: flex;
     align-items: center;
@@ -59,11 +60,13 @@ button.inicio-btn:disabled {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    container-type: inline-size;
 }
 
 .carrito-linea {
     display: grid;
     grid-template-columns: 90px minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "imagen info cantidad subtotal quitar";
     align-items: center;
     gap: 16px;
 
@@ -79,6 +82,7 @@ button.inicio-btn:disabled {
 }
 
 .carrito-linea-imagen {
+    grid-area: imagen;
     width: 90px;
     height: 90px;
     display: flex;
@@ -98,10 +102,12 @@ button.inicio-btn:disabled {
 }
 
 .carrito-linea-info {
+    grid-area: info;
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .carrito-linea-info h2 {
@@ -123,6 +129,7 @@ button.inicio-btn:disabled {
 }
 
 .carrito-cantidad {
+    grid-area: cantidad;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -137,9 +144,16 @@ button.inicio-btn:disabled {
 }
 
 .carrito-linea-subtotal {
+    grid-area: subtotal;
     font-weight: 700;
-    min-width: 110px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
     text-align: right;
+}
+
+.carrito-quitar {
+    grid-area: quitar;
+    justify-self: end;
 }
 
 .carrito-vaciar {
@@ -219,6 +233,21 @@ body:not(.con-js) .carrito-paso {
     font-size: 13px;
     font-weight: 600;
     margin-bottom: 6px;
+}
+
+.carrito-checkout h3 {
+    margin: 1rem 0;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.carrito-checkout .carrito-etiqueta {
+    margin-top: 0.75rem;
+}
+
+.checkout-aclaracion {
+    margin: 0.85rem 0 0;
+    color: var(--it-text-secondary);
 }
 
 .carrito-nota {
@@ -353,17 +382,41 @@ body:not(.con-js) .carrito-paso {
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 660px) {
     .carrito-linea {
-        grid-template-columns: 70px minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "imagen info info"
+            "cantidad subtotal quitar";
+        gap: 12px;
     }
 
     .carrito-linea-imagen {
-        width: 70px;
-        height: 70px;
+        width: 64px;
+        height: 64px;
     }
 
-    .carrito-linea-subtotal {
-        text-align: left;
+    .carrito-cantidad input[type="number"] {
+        width: 3rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .carrito-contenedor {
+        padding-inline: 12px;
+    }
+
+    .carrito-linea {
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .carrito-cantidad {
+        gap: 4px;
+    }
+
+    .carrito-cantidad .carrito-paso,
+    .carrito-quitar .carrito-btn {
+        padding-inline: 8px;
     }
 }

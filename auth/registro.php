@@ -6,10 +6,12 @@ require_once __DIR__ . "/../config/db.php";
 
 $mensaje = "";
 $email = "";
+$volver = destinoVolverSolicitado();
+$enlaceLogin = "login.php" . ($volver === null ? "" : "?volver=" . rawurlencode($volver));
 try {
     $rol = rolSesionActual($conexion);
     if ($rol !== null) {
-        header("Location: " . destinoAutenticado($rol), true, 303);
+        header("Location: " . destinoAutenticado($rol, $volver), true, 303);
         exit();
     }
 
@@ -31,7 +33,8 @@ try {
             ");
             try {
                 $insertar->execute([$email, password_hash($password, PASSWORD_DEFAULT)]);
-                header("Location: " . BASE_URL . "auth/login.php?registro=exitoso", true, 303);
+                $destino = "auth/login.php?" . http_build_query(["registro" => "exitoso", "volver" => $volver]);
+                header("Location: " . BASE_URL . $destino, true, 303);
                 exit();
             } catch (PDOException $e) {
                 if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
@@ -162,7 +165,7 @@ try {
             <p>
 
                 ¿Ya tienes cuenta?
-                <a href="login.php">Iniciar sesión</a>
+                <a href="<?= htmlspecialchars($enlaceLogin, ENT_QUOTES, "UTF-8") ?>">Iniciar sesión</a>
 
             </p>
 
