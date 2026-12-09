@@ -41,6 +41,10 @@ function previsualizarImagen(input, idProducto) {
         preview.src = evento.target.result;
 
         preview.classList.remove("d-none");
+        const aviso = preview.parentElement.querySelector("[data-sin-imagen]");
+        if (aviso) {
+            aviso.hidden = true;
+        }
 
     };
 

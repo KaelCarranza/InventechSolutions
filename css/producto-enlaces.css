@@ -1,0 +1,20 @@
+a.inicio-producto-imagen {
+    text-decoration: none;
+    color: inherit
+}
+
+.it-enlace-detalle {
+    color: inherit;
+    text-decoration: none
+}
+
+.it-enlace-detalle:hover {
+    color: var(--it-primary-active);
+    text-decoration: underline
+}
+
+a.inicio-producto-imagen:focus-visible,
+.it-enlace-detalle:focus-visible {
+    outline: 3px solid var(--it-accent);
+    outline-offset: -3px
+}

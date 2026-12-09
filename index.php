@@ -1,18 +1,21 @@
 <?php
 
-session_start();
-
+require_once __DIR__ . "/auth/sesion.php";
 require_once __DIR__ . "/config/db.php";
+require_once __DIR__ . "/controllers/carrito/carrito.php";
 
-// Función para evitar inyección de HTML
-function escapar($valor)
-{
-    return htmlspecialchars(
-        (string) $valor,
-        ENT_QUOTES,
-        "UTF-8"
-    );
+// Misma sesión (INVENTECHSESSID) que usan login, logout y el panel administrativo
+iniciarSesionInventech();
+
+try {
+    $rolSesion = rolSesionActual($conexion);
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    $rolSesion = null;
 }
+
+// Token para los formularios "Agregar al carrito"
+$tokenCarrito = tokenAutenticacion("carrito");
 
 // Obtener categorías
 $sqlCategorias = $conexion->query("
@@ -80,7 +83,10 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
     <link rel="stylesheet" href="css/paleta.css">
     <link rel="stylesheet" href="css/header.css">
     <link rel="stylesheet" href="css/inicio.css">
+    <link rel="stylesheet" href="css/carrito.css">
+    <link rel="stylesheet" href="css/inicio-renovado.css">
 
+    <link rel="stylesheet" href="<?= BASE_URL ?>css/producto-enlaces.css">
 </head>
 
 <body>
@@ -90,50 +96,81 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
 
     <main class="inicio">
 
-        <!-- ===================================
-             BANNER PRINCIPAL
-        ==================================== -->
+        <div class="alerta-contenedor">
+            <?php require __DIR__ . "/includes/alertaCarrito.php"; ?>
+        </div>
 
-        <section class="hero">
-
-            <div class="hero-contenedor">
-
-                <div class="hero-contenido">
-
-                    <span class="hero-etiqueta">
-                        TECNOLOGÍA A TU ALCANCE
-                    </span>
-
-                    <h1>
-                        Potencia tu mundo con
-                        <span>tecnología.</span>
-                    </h1>
-
-                    <p>
-                        Encuentra computadoras, componentes
-                        y accesorios tecnológicos para llevar
-                        tus proyectos al siguiente nivel.
-                    </p>
-
-                    <div class="hero-botones">
-
-                        <a href="#productos"
-                            class="inicio-btn inicio-btn-primary">
-
-                            Explorar productos
-
-                            <i class="fa-solid fa-arrow-right"></i>
-
-                        </a>
-
-                    </div>
-
+        <?php
+        // Utilizar fotografías reales del catálogo, sin depender de servicios externos.
+        $destacados = [];
+        foreach ($productos as $p) {
+            $nombre = basename($p['Imagen'] ?? '');
+            if ((int)$p['Cantidad'] > 0 && $nombre !== '' && is_file(__DIR__ . '/assets/img/productos/' . $nombre)) {
+                $destacados[] = $p;
+            }
+        }
+        $temas = [
+            ['Gaming y rendimiento', 'Lleva tu setup al siguiente nivel', 'gaming.webp', 'fa-gamepad', '/gaming|teclado|mouse|ratón|gráfica|rtx|monitor|audífono/iu'],
+            ['Componentes y accesorios', 'Actualiza tu equipo a tu manera', 'componentes.webp', 'fa-microchip', '/componente|procesador|ssd|ram|memoria|accesorio|almacenamiento/iu']
+        ];
+        $principal = $destacados[0] ?? null;
+        ?>
+        <section class="it-showcase" aria-label="Descubre InvenTech">
+            <div class="it-hero">
+                <div class="it-hero-copy">
+                    <span class="it-eyebrow">INVENTECH / TECNOLOGÍA</span>
+                    <h1>Tu próximo nivel<br> empieza <em>aquí.</em></h1>
+                    <p>Computadoras, componentes y accesorios para trabajar, crear y jugar.</p>
+                    <a class="it-cta" href="<?= BASE_URL ?>pages/productos.php">Explorar catálogo <i class="fa-solid fa-arrow-right"></i></a>
+                    <a class="it-text-link" href="#productos">Ver novedades ↓</a>
                 </div>
-
+                <div class="it-hero-art">
+                    <?php if (is_file(__DIR__ . '/assets/img/banners/principal.webp')): ?>
+                        <img src="assets/img/banners/principal.webp" alt="Tecnología InvenTech">
+                    <?php elseif ($principal): ?>
+                        <img class="it-real-product" src="<?= escapar('assets/img/productos/' . basename($principal['Imagen'])) ?>" alt="<?= escapar($principal['Producto']) ?>">
+                        <span class="it-feature-label">EN EL CATÁLOGO · <?= escapar($principal['Producto']) ?></span>
+                    <?php else: ?>
+                        <i class="fa-solid fa-laptop" aria-hidden="true"></i>
+                    <?php endif; ?>
+                </div>
             </div>
-
+            <div class="it-promos">
+                <?php foreach ($temas as $i => $tema): ?>
+                    <?php
+                    $foto = null;
+                    foreach ($destacados as $d) {
+                        if (preg_match($tema[4], $d['Producto'] . ' ' . ($d['NombreCategoria'] ?? ''))) { $foto = $d; break; }
+                    }
+                    ?>
+                    <a class="it-promo it-promo-<?= $i ?>" href="<?= BASE_URL ?>pages/productos.php">
+                        <div><span>EXPLORA</span><h2><?= escapar($tema[0]) ?></h2><p><?= escapar($tema[1]) ?></p><strong>Ver catálogo ↗</strong></div>
+                        <?php if (is_file(__DIR__ . '/assets/img/banners/' . $tema[2])): ?>
+                            <img src="<?= escapar('assets/img/banners/' . $tema[2]) ?>" alt="" loading="lazy">
+                        <?php elseif ($foto): ?>
+                            <img src="<?= escapar('assets/img/productos/' . basename($foto['Imagen'])) ?>" alt="" loading="lazy">
+                        <?php else: ?>
+                            <i class="fa-solid <?= escapar($tema[3]) ?>" aria-hidden="true"></i>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </section>
-
+        <?php if (!empty($categorias)): ?>
+        <section class="inicio-seccion it-categories">
+            <div class="seccion-encabezado"><div><span class="seccion-etiqueta">ENCUENTRA LO QUE BUSCAS</span><h2>Explora nuestras categorías</h2></div></div>
+            <div class="it-category-grid">
+            <?php foreach ($categorias as $categoria): ?>
+                <?php
+                $icono = 'fa-box';
+                $mapa = ['laptop|portátil|computadora' => 'fa-laptop', 'monitor|pantalla' => 'fa-desktop', 'gaming|consola' => 'fa-gamepad', 'componente|procesador|ram|memoria' => 'fa-microchip', 'teclado' => 'fa-keyboard', 'mouse|ratón' => 'fa-computer-mouse', 'audio|audífono' => 'fa-headphones', 'ssd|disco|almacenamiento' => 'fa-hard-drive', 'red|router' => 'fa-wifi'];
+                foreach ($mapa as $patron => $clase) { if (preg_match('/'.$patron.'/iu', $categoria['Nombre'])) { $icono = $clase; break; } }
+                ?>
+                <a class="it-category" href="<?= BASE_URL ?>pages/productos.php"><i class="fa-solid <?= $icono ?>"></i><strong><?= escapar($categoria['Nombre']) ?></strong><small><?= (int)$categoria['totalProductos'] ?> productos</small></a>
+            <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endif; ?>
 
         <!-- ===================================
              ÚLTIMOS PRODUCTOS
@@ -156,6 +193,13 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
                         incorporados a nuestro catálogo.
                     </p>
 
+                </div>
+                                <div class="inicio-ver-todos">
+                    <a href="<?= BASE_URL ?>pages/productos.php"
+                        class="inicio-btn inicio-btn-primary">
+                        Ver todos los productos
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
                 </div>
 
             </div>
@@ -198,7 +242,7 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
                         <article class="inicio-producto-card">
 
                             <!-- Imagen -->
-                            <div class="inicio-producto-imagen">
+                            <a class="inicio-producto-imagen" href="<?= BASE_URL ?>pages/producto.php?id=<?= (int) $producto["idProducto"] ?>" aria-label="Ver detalles de <?= escapar($producto["Producto"]) ?>">
 
                                 <?php if ($imagenExiste): ?>
 
@@ -228,7 +272,7 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
 
                                 <?php endif; ?>
 
-                            </div>
+                            </a>
 
 
                             <!-- Información -->
@@ -243,11 +287,11 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
 
                                 </span>
 
-                                <h3>
+                                <h3><a href="<?= BASE_URL ?>pages/producto.php?id=<?= (int) $producto["idProducto"] ?>" class="it-enlace-detalle">
 
                                     <?= escapar($producto["Producto"]) ?>
 
-                                </h3>
+                                </a></h3>
 
                                 <span class="inicio-producto-sku">
 
@@ -289,15 +333,28 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
 
                                 </div>
 
-                                <a
-                                    href=""
-                                    class="inicio-btn inicio-btn-primary">
+                                <form
+                                    action="<?= BASE_URL ?>controllers/carrito/accionCarrito.php"
+                                    method="POST">
 
-                                    Agregar al carrito
+                                    <input type="hidden" name="csrf_auth" value="<?= $tokenCarrito ?>">
+                                    <input type="hidden" name="accion" value="agregar">
+                                    <input type="hidden" name="idProducto" value="<?= (int) $producto["idProducto"] ?>">
+                                    <input type="hidden" name="cantidad" value="1">
+                                    <input type="hidden" name="retorno" value="inicio">
 
-                                    <i class="fa-solid fa-arrow-right"></i>
+                                    <button
+                                        type="submit"
+                                        class="inicio-btn inicio-btn-primary"
+                                        <?= $stock > 0 ? "" : "disabled" ?>>
 
-                                </a>
+                                        <?= $stock > 0 ? "Agregar al carrito" : "Agotado" ?>
+
+                                        <i class="fa-solid fa-cart-plus"></i>
+
+                                    </button>
+
+                                </form>
 
                             </div>
 
@@ -312,6 +369,7 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
         </section>
 
 
+        <section class="it-bottom"><div><span class="it-eyebrow">TU EQUIPO, TUS IDEAS</span><h2>Encuentra tecnología para tu próximo proyecto.</h2></div><a class="it-cta" href="<?= BASE_URL ?>pages/productos.php">Ver todos los productos <i class="fa-solid fa-arrow-right"></i></a></section>
     </main>
 
 

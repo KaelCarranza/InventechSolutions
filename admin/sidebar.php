@@ -3,6 +3,7 @@
 $paginaActual = basename($_SERVER["PHP_SELF"]);
 
 $menuAdministracion = [
+    ["index.php", "Inicio", "fa-solid fa-house"],
     ["usuarios.php", "Usuarios", "fa-solid fa-users"],
     ["productos.php", "Productos", "fa-solid fa-box"],
     ["categorias.php", "Categorías", "fa-solid fa-layer-group"],
@@ -18,11 +19,21 @@ $menuOperaciones = [
 
 ?>
 
-<!-- Barra lateral -->
+<button type="button" class="sidebar-abrir" id="sidebarAbrir"
+    aria-controls="sidebar" aria-expanded="false">
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    Menú administrativo
+</button>
+
+
 <aside class="admin-sidebar" id="sidebar">
 
-    <!-- Marca -->
-    <a href="usuarios.php" class="sidebar-brand">
+    <button type="button" class="sidebar-cerrar" id="sidebarCerrar">
+        Cerrar menú
+    </button>
+
+
+    <a href="index.php" class="sidebar-brand">
 
         <div class="brand-icon">
             <i class="fa-solid fa-cube"></i>
@@ -37,10 +48,10 @@ $menuOperaciones = [
 
     <div class="sidebar-divider"></div>
 
-    <!-- Menú -->
+
     <nav class="sidebar-menu">
 
-        <!-- Administración -->
+
         <div class="menu-section">
 
             <span class="menu-title">Administración</span>
@@ -59,7 +70,7 @@ $menuOperaciones = [
 
         </div>
 
-        <!-- Operaciones -->
+
         <div class="menu-section">
 
             <span class="menu-title">Operaciones</span>
@@ -80,7 +91,7 @@ $menuOperaciones = [
 
     </nav>
 
-    <!-- Parte inferior -->
+
     <div class="sidebar-footer">
 
         <div class="sidebar-divider"></div>
@@ -92,9 +103,20 @@ $menuOperaciones = [
 
         </a>
 
+        <?php if (isset($_SESSION["userId"]) && function_exists("tokenAutenticacion")) { ?>
+            <form action="<?= BASE_URL ?>auth/logout.php" method="POST">
+                <input type="hidden" name="csrf_auth" value="<?= tokenAutenticacion("logout") ?>">
+                <button type="submit" class="menu-link tienda-link w-100 border-0" style="background-color: transparent;">
+                    <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                    <span>Cerrar sesión</span>
+                </button>
+            </form>
+        <?php } ?>
+
     </div>
 
 </aside>
 
-<!-- Fondo para dispositivos móviles -->
+
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
+<script src="../js/sidebar.js" defer></script>

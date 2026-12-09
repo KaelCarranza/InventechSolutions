@@ -1,8 +1,11 @@
 <?php
 require_once __DIR__ . "/../middlewares/protegerAdmin.php";
+require_once __DIR__ . "/../middlewares/protegerCsrfAdmin.php";
 require_once __DIR__ . "/../config/db.php";
 
-// Ejecutar controladores
+exigirOperacionPost(["btnInsertar", "btnModificar", "btnEliminar", "btnCambiarEstado"]);
+
+
 ob_start();
 
 include __DIR__ . "/../controllers/productos/registrarProducto.php";
@@ -39,51 +42,68 @@ try {
     </div>';
 }
 
-// Consultar productos
-$sql = $conexion->query("
-    SELECT productos.*, categorias.Nombre AS NombreCategoria
-    FROM productos
-    LEFT JOIN categorias
-        ON productos.idCategoria = categorias.idCategoria
-    ORDER BY productos.idProducto DESC
-");
+try {
+    // Consultar productos
+    $sql = $conexion->query("
+        SELECT productos.*, categorias.Nombre AS NombreCategoria
+        FROM productos
+        LEFT JOIN categorias
+            ON productos.idCategoria = categorias.idCategoria
+        ORDER BY productos.idProducto DESC
+    ");
 
-$productos = $sql->fetchAll(PDO::FETCH_OBJ);
+    $productos = $sql->fetchAll(PDO::FETCH_OBJ);
+    $categoriasEditar = $conexion->query("SELECT idCategoria, Nombre FROM categorias ORDER BY Nombre")->fetchAll(PDO::FETCH_OBJ);
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    responderError(503, "No se pudo cargar el listado. Inténtelo nuevamente.");
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
+    <link rel="icon" href="../favicon.ico" type="image/x-icon">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Gestión de productos | InvenTech Solutions</title>
 
-    <!-- Font Awesome -->
+
     <script src="https://kit.fontawesome.com/4b21b27482.js"
         crossorigin="anonymous"></script>
 
-    <!-- Bootstrap -->
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet">
 
-    <!-- CSS Sidebar -->
+
     <link rel="stylesheet" href="../css/sidebar.css?v=2.0">
 
-    <!-- CSS CRUD -->
+
     <link rel="stylesheet" href="../css/crud.css?v=2.0">
+    <style>
+        @media (min-width: 992px) {
+            .form-producto-alta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+            .form-producto-alta button { grid-column: 1 / -1; }
+            .tabla-productos th, .tabla-productos td { padding-inline: .35rem; }
+            .tabla-productos .descripcion-producto { min-width: 8rem; }
+            .tabla-productos .crud-acciones { flex-wrap: wrap; gap: .25rem; }
+            .tabla-productos td:nth-child(2), .tabla-productos td:nth-child(4) { overflow-wrap: anywhere; }
+        }
+    </style>
 
 </head>
 
 <body>
 
-    <!-- BARRA LATERAL -->
+
     <?php require_once __DIR__ . "/sidebar.php"; ?>
 
     <div class="admin-content">
 
-        <!-- BARRA SUPERIOR -->
+
         <header class="admin-topbar">
 
             <div class="topbar-left">
@@ -103,20 +123,20 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
         </header>
 
-        <!-- CONTENIDO PRINCIPAL -->
+
         <main class="admin-main">
 
-            <!-- Encabezado -->
+
             <div class="mb-4">
 
                 <h1>Gestión de productos</h1>
 
             </div>
 
-            <!-- TARJETAS DE ESTADÍSTICAS -->
+            <!-- Indicadores -->
             <div class="row g-3 mb-4">
 
-                <!-- Total de productos -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-total border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -136,7 +156,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                     </div>
                 </div>
 
-                <!-- Productos activos -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-admin border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -156,7 +176,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                     </div>
                 </div>
 
-                <!-- Productos inactivos -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-cliente border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -178,13 +198,13 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
             </div>
 
-            <!-- Mensajes -->
+
             <?= $mensajes ?>
 
             <div class="row g-4">
 
-                <!-- FORMULARIO REGISTRAR PRODUCTO -->
-                <div class="col-12 col-xl-4">
+                <!-- Registrar producto -->
+                <div class="col-12">
 
                     <div class="crud-card">
 
@@ -196,41 +216,36 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         </div>
 
-                        <form method="POST" enctype="multipart/form-data">
+                        <form method="POST" enctype="multipart/form-data" class="form-producto-alta">
+                            <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
-                            <!-- SKU -->
+
                             <div class="mb-3">
                                 <label for="sku" class="form-label"> SKU </label>
                                 <input type="text" class="form-control" id="sku" name="sku" maxlength="50" placeholder="Ejemplo: CPU-AMD-5600G" required>
                             </div>
 
 
-                            <!-- Producto -->
+
                             <div class="mb-3">
                                 <label for="producto" class="form-label"> Producto </label>
                                 <input type="text" class="form-control" id="producto" name="producto" placeholder="Nombre del producto" required>
                             </div>
 
-                            <!-- Precio -->
+
                             <div class="mb-3">
                                 <label for="precio" class="form-label"> Precio </label>
                                 <input type="number" class="form-control" id="precio" name="precio" step="0.01" min="0" placeholder="0.00" required>
                             </div>
 
-                            <!-- Categoria -->
+
                             <div class="mb-3">
                                 <label for="idCategoria" class="form-label"> Categoría </label>
                                 <select class="form-select" id="idCategoria" name="idCategoria" required>
                                     <option value="">Seleccione una categoría</option>
 
                                     <?php
-                                    $sqlCategorias = $conexion->query(
-                                        "SELECT idCategoria, Nombre
-                                        FROM categorias
-                                        ORDER BY Nombre ASC"
-                                    );
-
-                                    while ($categoria = $sqlCategorias->fetchObject()) {
+                                    foreach ($categoriasEditar as $categoria) {
                                     ?>
                                         <option value="<?= (int) $categoria->idCategoria ?>"> <?= htmlspecialchars($categoria->Nombre) ?> </option>
                                     <?php } ?>
@@ -238,20 +253,20 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                             </div>
 
 
-                            <!-- Descripción -->
+
                             <div class="mb-3">
                                 <label for="descripcion" class="form-label"> Descripción </label>
                                 <textarea class="form-control" id="descripcion" name="descripcion" rows="3" placeholder="Descripción del producto" required></textarea>
                             </div>
 
-                            <!-- Imagen -->
+
                             <div class="mb-4">
                                 <label for="imagen" class="form-label"> Imagen del producto </label>
                                 <input type="file" class="form-control" id="imagen" name="imagen" accept=".jpg,.jpeg,.png,.webp" required>
                                 <div class="form-text"> Formatos JPG, PNG y WEBP. Tamaño máximo: 2 MB. </div>
                             </div>
 
-                            <!-- Botón -->
+
                             <button type="submit" class="btn btn-registrar w-100" name="btnInsertar" value="1"> <i class="fa-solid fa-plus me-2"></i> Registrar producto </button>
                         </form>
 
@@ -259,8 +274,8 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                 </div>
 
-                <!-- LISTADO DE PRODUCTOS -->
-                <div class="col-12 col-xl-8">
+                <!-- Lista de productos -->
+                <div class="col-12">
                     <div class="crud-card">
                         <div class="crud-card-header">
 
@@ -271,7 +286,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table crud-table table-hover align-middle mb-0">
+                            <table class="table crud-table tabla-productos table-hover align-middle mb-0">
 
                                 <thead>
                                     <tr>
@@ -291,7 +306,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                                     <?php if (empty($productos)) { ?>
 
                                         <tr>
-                                            <td colspan="7" class="text-center py-4">
+                                            <td colspan="8" class="text-center py-4">
                                                 No hay productos registrados.
                                             </td>
                                         </tr>
@@ -306,22 +321,22 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                                     ?>
 
                                         <tr>
-                                            <!-- ID -->
+
                                             <td>
                                                 #<?= $idProducto ?>
                                             </td>
 
-                                            <!-- SKU -->
+
                                             <td>
                                                 <span class="sku-producto">
                                                     <?= htmlspecialchars($datos->SKU ?? "Sin asignar") ?>
                                                 </span>
                                             </td>
 
-                                            <!-- Imagen -->
+
                                             <td>
 
-                                                <?php if (!empty($datos->Imagen)): ?>
+                                                <?php if (!empty($datos->Imagen) && is_file(__DIR__ . "/../assets/img/productos/" . basename($datos->Imagen))): ?>
 
                                                     <img
                                                         class="producto-imagen"
@@ -331,28 +346,29 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                                                 <?php else: ?>
 
                                                     <div class="producto-sin-imagen">
-                                                        <i class="fa-solid fa-image"></i>
+                                                        <i class="fa-solid fa-image" aria-hidden="true"></i>
                                                     </div>
+                                                    <small class="text-muted d-block">Sin imagen</small>
 
                                                 <?php endif; ?>
 
                                             </td>
 
-                                            <!-- Nombre -->
+
                                             <td class="fw-semibold">
 
                                                 <?= htmlspecialchars($datos->Producto) ?>
 
                                             </td>
 
-                                            <!-- Precio -->
+
                                             <td class="precio-producto">
 
                                                 ₡<?= number_format((float) $datos->Precio, 2) ?>
 
                                             </td>
 
-                                            <!-- Categoría -->
+
                                             <td>
                                                 <span class="producto-categoria">
                                                     <?= htmlspecialchars($datos->NombreCategoria ?? "Sin categoría") ?>
@@ -360,19 +376,18 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                                             </td>
 
 
-                                            <!-- Descripción -->
                                             <td class="descripcion-producto">
 
-                                                <?= htmlspecialchars($datos->Descripcion) ?>
+                                                <?= htmlspecialchars($datos->Descripcion ?? "") ?>
 
                                             </td>
 
-                                            <!-- Acciones -->
+
                                             <td>
 
                                                 <div class="crud-acciones">
 
-                                                    <!-- Editar -->
+
                                                     <button type="button"
                                                         class="accion-btn accion-editar"
                                                         data-bs-toggle="modal"
@@ -384,14 +399,16 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                                     </button>
 
-                                                    <!-- Activar / Desactivar producto -->
+
                                                     <form method="POST"
                                                         class="d-inline"
                                                         onsubmit="return confirm('¿Desea <?= $esActivo ? 'desactivar' : 'activar' ?> este producto?');">
+                                                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                                                         <input type="hidden"
                                                             name="idProducto"
                                                             value="<?= $idProducto ?>">
+                                                        <input type="hidden" name="estadoDeseado" value="<?= $esActivo ? "0" : "1" ?>">
 
                                                         <button type="submit"
                                                             class="accion-btn <?= $esActivo ? 'accion-deshabilitar' : 'accion-habilitar' ?>"
@@ -406,10 +423,11 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                                     </form>
 
-                                                    <!-- Eliminar -->
+
                                                     <form method="POST"
                                                         class="d-inline"
                                                         onsubmit="return confirm('¿Desea eliminar este producto?');">
+                                                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                                                         <input type="hidden"
                                                             name="idProducto"
@@ -450,19 +468,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
     </div>
 
-    <!-- MODALES PARA MODIFICAR PRODUCTOS -->
-
-    <?php
-
-    $sqlCategorias = $conexion->query(
-        "SELECT idCategoria, Nombre
-     FROM categorias
-     ORDER BY Nombre ASC"
-    );
-
-    $categoriasEditar = $sqlCategorias->fetchAll(PDO::FETCH_OBJ);
-
-    ?>
+    <!-- Editar productos -->
 
     <?php foreach ($productos as $datos) {
 
@@ -481,8 +487,9 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                 <div class="modal-content">
 
                     <form method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
-                        <!-- ENCABEZADO -->
+
                         <div class="modal-header">
 
                             <h5 class="modal-title"
@@ -500,7 +507,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         </div>
 
-                        <!-- CONTENIDO -->
+
                         <div class="modal-body">
 
                             <input type="hidden"
@@ -509,7 +516,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                             <div class="row g-3">
 
-                                <!-- SKU -->
+
                                 <div class="col-12 col-md-6">
 
                                     <label class="form-label">SKU</label>
@@ -523,7 +530,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Producto -->
+
                                 <div class="col-12 col-md-6">
 
                                     <label class="form-label">Producto</label>
@@ -536,7 +543,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Precio -->
+
                                 <div class="col-12 col-md-6">
 
                                     <label class="form-label">Precio</label>
@@ -551,7 +558,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Categoría -->
+
                                 <div class="col-12 col-md-6">
 
                                     <label class="form-label">Categoría</label>
@@ -581,7 +588,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Descripción -->
+
                                 <div class="col-12">
 
                                     <label class="form-label">
@@ -596,7 +603,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Imagen actual -->
+
                                 <div class="col-12 col-md-4">
 
                                     <label class="form-label">
@@ -605,7 +612,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                     <div class="imagen-editar-contenedor">
 
-                                        <?php if (!empty($datos->Imagen)) { ?>
+                                        <?php if (!empty($datos->Imagen) && is_file(__DIR__ . "/../assets/img/productos/" . basename($datos->Imagen))) { ?>
 
                                             <img
                                                 src="../assets/img/productos/<?= rawurlencode($datos->Imagen) ?>"
@@ -620,7 +627,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
                                                 class="imagen-editar d-none"
                                                 id="preview<?= $idProducto ?>">
 
-                                            <span class="text-muted">
+                                            <span class="text-muted" data-sin-imagen>
                                                 Sin imagen
                                             </span>
 
@@ -630,7 +637,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 </div>
 
-                                <!-- Nueva imagen -->
+
                                 <div class="col-12 col-md-8">
 
                                     <label class="form-label">
@@ -660,7 +667,7 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         </div>
 
-                        <!-- BOTONES -->
+
                         <div class="modal-footer">
 
                             <button type="button"
@@ -694,10 +701,11 @@ $productos = $sql->fetchAll(PDO::FETCH_OBJ);
 
     <?php } ?>
 
-    <!-- Evitar reenvio -->
-    <script src="../js/reenvio.js"></script>
 
-    <!-- Bootstrap JS -->
+    <script src="../js/reenvio.js"></script>
+    <script src="../js/previewProducto.js" defer></script>
+
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 </body>

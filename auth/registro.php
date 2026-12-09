@@ -1,71 +1,50 @@
 <?php
+require_once __DIR__ . "/sesion.php";
+
+iniciarSesionInventech();
 require_once __DIR__ . "/../config/db.php";
 
 $mensaje = "";
+$email = "";
+try {
+    $rol = rolSesionActual($conexion);
+    if ($rol !== null) {
+        header("Location: " . destinoAutenticado($rol), true, 303);
+        exit();
+    }
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    if ($_SERVER["REQUEST_METHOD"] === "POST") {
+        exigirCsrfAutenticacion("registro");
+        $email = is_string($_POST["email"] ?? null) ? trim($_POST["email"]) : "";
+        $password = is_string($_POST["password"] ?? null) ? $_POST["password"] : "";
 
-    $email = trim($_POST["email"] ?? "");
-    $password = $_POST["password"] ?? "";
-
-    // Validar correo electrónico
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-
-        $mensaje = "Correo electrónico inválido.";
-    } elseif (strlen($password) < 8) {
-
-        $mensaje = "La contraseña debe tener al menos 8 caracteres.";
-    } else {
-
-        try {
-
-            // Verificar si el correo ya existe
-            $consulta = $conexion->prepare(
-                "SELECT userId FROM users WHERE email = ?"
-            );
-
-            $consulta->execute([$email]);
-
-            if ($consulta->fetch()) {
-
-                $mensaje = "Este correo ya está registrado.";
-            } else {
-
-                // Encriptar contraseña mediante hash
-                $hash = password_hash($password, PASSWORD_DEFAULT);
-
-                // Registrar usuario
-                $sql = "INSERT INTO users (
-                            email,
-                            password,
-                            role,
-                            loginStatus
-                        )
-                        VALUES (?, ?, ?, ?)";
-
-                $insertar = $conexion->prepare($sql);
-
-                if ($insertar->execute([
-                    $email,
-                    $hash,
-                    "Cliente",
-                    "Habilitado"
-                ])) {
-
-                    header("Location: login.php?registro=exitoso");
-                    exit();
-                } else {
-
-                    $mensaje = "Error al registrar el usuario.";
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+            $mensaje = "Indique un correo válido de hasta 100 caracteres.";
+        } elseif (!mb_check_encoding($password, "UTF-8") || mb_strlen($password, "UTF-8") < 8) {
+            $mensaje = "La contraseña debe tener al menos 8 caracteres.";
+        } elseif (strlen($password) > 72 || str_contains($password, chr(0))) {
+            $mensaje = "Utilice una contraseña de hasta 72 bytes y sin caracteres nulos.";
+        } else {
+            $insertar = $conexion->prepare("
+                INSERT INTO users (email, password, role, loginStatus)
+                VALUES (?, ?, 'Cliente', 'Habilitado')
+            ");
+            try {
+                $insertar->execute([$email, password_hash($password, PASSWORD_DEFAULT)]);
+                header("Location: " . BASE_URL . "auth/login.php?registro=exitoso", true, 303);
+                exit();
+            } catch (PDOException $e) {
+                if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
+                    throw $e;
                 }
+                $mensaje = "Este correo ya está registrado.";
             }
-        } catch (PDOException $e) {
-
-            error_log($e->getMessage());
-
-            $mensaje = "Error al registrar el usuario.";
         }
     }
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    http_response_code(503);
+    $mensaje = "El servicio no está disponible. Inténtelo más tarde.";
 }
 ?>
 
@@ -73,17 +52,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <html lang="es">
 
 <head>
+    <link rel="icon" href="../favicon.ico" type="image/x-icon">
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Registro | InvenTech Solutions</title>
 
-    <!-- Font Awesome -->
+
     <script src="https://kit.fontawesome.com/4b21b27482.js"
         crossorigin="anonymous"></script>
 
-    <!-- CSS -->
+
     <link rel="stylesheet" href="../css/styles.css">
 
 </head>
@@ -92,19 +72,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <div class="contenedor">
 
-        <!-- Logo -->
+
         <div class="login-logo">
 
             <i class="fa-solid fa-cube"></i>
 
         </div>
 
-        <!-- Marca -->
+
         <h1>InvenTech Solutions</h1>
 
         <h2>Crear cuenta</h2>
 
-        <!-- Mensajes -->
+
         <?php if ($mensaje !== "") { ?>
 
             <p class="mensaje">
@@ -115,10 +95,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <?php } ?>
 
-        <!-- Formulario -->
-        <form method="POST">
 
-            <!-- Correo electrónico -->
+        <form method="POST">
+            <input type="hidden" name="csrf_auth" value="<?= tokenAutenticacion("registro") ?>">
+
+
             <div class="campo-formulario">
 
                 <label for="email">
@@ -128,13 +109,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 <input type="email"
                     id="email"
                     name="email"
+                    value="<?= htmlspecialchars($email) ?>"
                     placeholder="Correo electrónico"
                     autocomplete="email"
                     required>
 
             </div>
 
-            <!-- Contraseña -->
+
             <div class="campo-formulario">
 
                 <label for="password">Contraseña</label>
@@ -145,6 +127,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         id="password"
                         name="password"
                         placeholder="Contraseña"
+                        autocomplete="new-password"
+                        minlength="8"
                         required>
 
                     <button type="button"
@@ -152,7 +136,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         onclick="mostrarPassword()"
                         aria-label="Mostrar contraseña">
 
-                        <i class="fa-solid fa-eye" id="iconPassword"></i>
+                        <span id="iconPassword" aria-hidden="true"><i class="fa-solid fa-eye"></i></span>
+                        <span id="iconPasswordOculto" aria-hidden="true" hidden><i class="fa-solid fa-eye-slash"></i></span>
 
                     </button>
 
@@ -160,7 +145,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             </div>
 
-            <!-- Botón -->
+
             <button type="submit">
 
                 Registrarse
@@ -171,7 +156,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         </form>
 
-        <!-- Pie del formulario -->
+
         <div class="login-footer">
 
             <p>
@@ -181,7 +166,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             </p>
 
-            <!-- Volver a la tienda -->
+
             <a href="../index.php" class="volver-tienda">
 
                 <i class="fa-solid fa-arrow-left"></i>
@@ -193,7 +178,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </div>
 
     </div>
-    
+
     <script src="../js/password.js"></script>
 
 </body>

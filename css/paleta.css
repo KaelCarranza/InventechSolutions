@@ -1,35 +1,35 @@
-/* PALETA CENTRAL INVENTECH SOLUTIONS */
+/* Paleta central inventech solutions */
 
 :root {
 
-    /* COLORES PRINCIPALES */
+    /* Colores principales */
     --it-primary: #181818;
     --it-primary-hover: #262626;
     --it-primary-active: #C2410C;
     --it-accent: #F97316;
 
-    /* FONDOS */
+    /* Fondos */
     --it-background: #F4F4F5;
     --it-surface: #FFFFFF;
 
-    /* TEXTOS */
+    /* Textos */
     --it-text: #27272A;
     --it-text-secondary: #52525B;
     --it-placeholder: #71717A;
 
-    /* BORDES */
+    /* Bordes */
     --it-border: #E4E4E7;
 
-    /* HEADER Y SIDEBAR */
+    /* Header y sidebar */
     --it-header-text: #E4E4E7;
     --it-header-muted: #A1A1AA;
     --it-header-icon: #D4D4D8;
 
-    /* COLORES SUAVES */
+    /* Colores suaves */
     --it-soft: #FFEDD5;
     --it-soft-neutral: #F4F4F5;
 
-    /* ELIMINAR Y CERRAR SESIÓN */
+    /* Eliminar y cerrar sesión */
     --it-danger: #DC3545;
     --it-danger-hover: #BB2D3B;
     --it-danger-text: #B91C1C;
@@ -37,23 +37,23 @@
     --it-danger-pale: #FEF2F2;
     --it-danger-border: #FECACA;
 
-    /* OPERACIONES EXITOSAS */
+    /* Operaciones exitosas */
     --it-success: #198754;
     --it-success-text: #166534;
     --it-success-soft: #DCFCE7;
     --it-success-pale: #F0FDF4;
     --it-success-border: #BBF7D0;
 
-    /* ADVERTENCIAS */
+    /* Advertencias */
     --it-warning: #A16207;
     --it-warning-text: #854D0E;
     --it-warning-soft: #FEFCE8;
     --it-warning-border: #FDE68A;
 
-    /* BARRA DE DESPLAZAMIENTO */
+    /* Barra de desplazamiento */
     --it-scrollbar: #52525B;
 
-    /* FONDO DEL LOGIN Y REGISTRO */
+    /* Fondo del login y registro */
     --it-gradient-start: #181818;
     --it-gradient-middle: #383838;
     --it-gradient-end: #F97316;
@@ -65,10 +65,10 @@
         var(--it-gradient-end)
     );
 
-    /* TRANSPARENCIAS */
+    /* Transparencias */
     --it-light-overlay: rgba(255, 255, 255, 0.12);
     --it-light-overlay-subtle: rgba(255, 255, 255, 0.08);
 
-    /* EFECTO FOCUS */
+    /* Efecto focus */
     --it-focus-shadow: rgba(249, 115, 22, 0.18);
 }

@@ -1,5 +1,13 @@
 <?php
 
+if (realpath($_SERVER["SCRIPT_FILENAME"] ?? "") === __FILE__) {
+    http_response_code(404);
+    exit();
+}
+
+require_once __DIR__ . "/../bitacora/registrarActividad.php";
+require_once __DIR__ . "/../../config/entrada.php";
+
 if (!empty($_POST["btnModificar"])) {
 
     $idProducto = filter_input(
@@ -14,20 +22,18 @@ if (!empty($_POST["btnModificar"])) {
         FILTER_VALIDATE_INT
     );
 
-    $sku = strtoupper(trim($_POST["sku"] ?? ""));
-    $producto = trim($_POST["producto"] ?? "");
-    $precio = $_POST["precio"] ?? "";
-    $descripcion = trim($_POST["descripcion"] ?? "");
-    $activo = $_POST["activo"] ?? "";
+    $sku = strtoupper(textoEntrada($_POST["sku"] ?? null));
+    $producto = textoEntrada($_POST["producto"] ?? null);
+    $precio = textoEntrada($_POST["precio"] ?? null);
+    $descripcion = textoEntrada($_POST["descripcion"] ?? null);
 
-    // Validar campos obligatorios
+    // Validar datos
     if (
         !$idProducto ||
         $idProducto < 1 ||
         !$idCategoria ||
         $idCategoria < 1 ||
         $sku === "" ||
-        strlen($sku) > 50 ||
         $producto === "" ||
         $descripcion === ""
     ) {
@@ -36,14 +42,14 @@ if (!empty($_POST["btnModificar"])) {
                 Todos los campos son obligatorios o contienen datos inválidos.
               </div>';
 
-    } elseif (
-        !is_numeric($precio) ||
-        (float) $precio < 0 ||
-        !in_array($activo, ["0", "1"], true)
-    ) {
+    } elseif (mb_strlen($sku) > 50) {
+        echo '<div class="alert alert-warning">El SKU no puede superar los 50 caracteres.</div>';
+    } elseif (mb_strlen($producto) > 150 || strlen($descripcion) > 65535) {
+        echo '<div class="alert alert-warning">El nombre admite hasta 150 caracteres y la descripción hasta 65 535 bytes.</div>';
+    } elseif (!precioEntradaValido($precio)) {
 
         echo '<div class="alert alert-warning">
-                Precio o estado inválidos.
+                Indique un precio entre 0 y 99 999 999,99, con hasta dos decimales y sin notación científica.
               </div>';
 
     } else {
@@ -51,12 +57,13 @@ if (!empty($_POST["btnModificar"])) {
         $rutaNuevaImagen = null;
 
         try {
+            $conexion->beginTransaction();
 
-            // Verificar producto existente
+
             $consulta = $conexion->prepare("
                 SELECT Imagen
                 FROM productos
-                WHERE idProducto = :idProducto
+                WHERE idProducto = :idProducto FOR UPDATE
             ");
 
             $consulta->execute([
@@ -73,7 +80,7 @@ if (!empty($_POST["btnModificar"])) {
 
             }
 
-            // Verificar SKU duplicado
+            // Validar SKU
             $verificarSKU = $conexion->prepare("
                 SELECT idProducto
                 FROM productos
@@ -94,7 +101,7 @@ if (!empty($_POST["btnModificar"])) {
 
             }
 
-            // Verificar categoría
+
             $verificarCategoria = $conexion->prepare("
                 SELECT idCategoria
                 FROM categorias
@@ -113,14 +120,14 @@ if (!empty($_POST["btnModificar"])) {
 
             }
 
-            // Conservar imagen actual
+
             $imagenAnterior = $productoActual["Imagen"];
             $nombreImagen = $imagenAnterior;
 
             $directorio = dirname(__DIR__, 2)
                 . "/assets/img/productos/";
 
-            // Verificar si se seleccionó una nueva imagen
+
             if (
                 isset($_FILES["imagen"]) &&
                 $_FILES["imagen"]["error"] !== UPLOAD_ERR_NO_FILE
@@ -131,12 +138,12 @@ if (!empty($_POST["btnModificar"])) {
                 if ($archivo["error"] !== UPLOAD_ERR_OK) {
 
                     throw new RuntimeException(
-                        "Error al cargar la imagen."
+                        "Seleccione una imagen JPG, PNG o WEBP de hasta 2 MB."
                     );
 
                 }
 
-                // Tamaño máximo: 2 MB
+
                 $maximo = 2 * 1024 * 1024;
 
                 if ($archivo["size"] > $maximo) {
@@ -147,14 +154,14 @@ if (!empty($_POST["btnModificar"])) {
 
                 }
 
-                // Formatos permitidos
+
                 $permitidos = [
                     "image/jpeg" => "jpg",
                     "image/png"  => "png",
                     "image/webp" => "webp"
                 ];
 
-                // Verificar tipo de imagen
+
                 $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $mime = $finfo->file($archivo["tmp_name"]);
 
@@ -166,7 +173,7 @@ if (!empty($_POST["btnModificar"])) {
 
                 }
 
-                // Verificar que sea una imagen válida
+                // Validar la imagen
                 if (@getimagesize($archivo["tmp_name"]) === false) {
 
                     throw new RuntimeException(
@@ -175,33 +182,33 @@ if (!empty($_POST["btnModificar"])) {
 
                 }
 
-                // Generar nombre único
+
                 $nombreImagen = bin2hex(random_bytes(16))
                     . "." . $permitidos[$mime];
 
-                // Crear directorio si no existe
-                if (!is_dir($directorio)) {
 
-                    mkdir($directorio, 0755, true);
-
+                if (!is_dir($directorio) && !@mkdir($directorio, 0755, true) && !is_dir($directorio)) {
+                    error_log(error_get_last()["message"] ?? "No se pudo crear el directorio de imágenes.");
+                    throw new RuntimeException("No se pudo guardar la imagen. Inténtelo nuevamente.");
                 }
 
                 $rutaNuevaImagen = $directorio . $nombreImagen;
 
-                // Guardar nueva imagen
-                if (!move_uploaded_file(
+
+                if (!@move_uploaded_file(
                     $archivo["tmp_name"],
                     $rutaNuevaImagen
                 )) {
 
+                    error_log(error_get_last()["message"] ?? "No se pudo escribir la imagen.");
                     throw new RuntimeException(
-                        "No se pudo guardar la imagen."
+                        "No se pudo guardar la imagen. Inténtelo nuevamente."
                     );
 
                 }
             }
 
-            // Actualizar producto sin modificar existencias
+            // Actualizar datos sin cambiar stock ni estado
             $sql = $conexion->prepare("
                 UPDATE productos
                 SET SKU = :sku,
@@ -209,8 +216,7 @@ if (!empty($_POST["btnModificar"])) {
                     Precio = :precio,
                     Descripcion = :descripcion,
                     Imagen = :imagen,
-                    idCategoria = :idCategoria,
-                    Activo = :activo
+                    idCategoria = :idCategoria
                 WHERE idProducto = :idProducto
             ");
 
@@ -221,7 +227,6 @@ if (!empty($_POST["btnModificar"])) {
                 ":descripcion" => $descripcion,
                 ":imagen" => $nombreImagen,
                 ":idCategoria" => $idCategoria,
-                ":activo" => $activo,
                 ":idProducto" => $idProducto
             ]);
 
@@ -233,7 +238,13 @@ if (!empty($_POST["btnModificar"])) {
 
             }
 
-            // Eliminar imagen anterior si se cambió
+            $cambio = $sql->rowCount() > 0;
+            if ($cambio) {
+                registrarActividad($conexion, "Productos", "Modificación", $idProducto, "Producto modificado.");
+            }
+            $conexion->commit();
+
+            // Retirar la imagen anterior tras confirmar
             if (
                 $rutaNuevaImagen !== null &&
                 !empty($imagenAnterior) &&
@@ -255,19 +266,24 @@ if (!empty($_POST["btnModificar"])) {
                 }
             }
 
-            echo '<div class="alert alert-success">
-                    Producto modificado correctamente.
-                  </div>';
+            echo $cambio
+                ? '<div class="alert alert-success">Producto modificado correctamente.</div>'
+                : '<div class="alert alert-info">No se realizaron cambios en el producto.</div>';
 
         } catch (PDOException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
-            // Eliminar nueva imagen si falla MySQL
+            // Retirar la imagen si falla la edición
             if (
                 $rutaNuevaImagen !== null &&
                 is_file($rutaNuevaImagen)
             ) {
 
-                unlink($rutaNuevaImagen);
+                if (!@unlink($rutaNuevaImagen)) {
+                    error_log("No se pudo retirar la imagen de una operación rechazada.");
+                }
 
             }
 
@@ -278,14 +294,19 @@ if (!empty($_POST["btnModificar"])) {
                   </div>';
 
         } catch (RuntimeException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
-            // Eliminar nueva imagen si ocurre algún error
+
             if (
                 $rutaNuevaImagen !== null &&
                 is_file($rutaNuevaImagen)
             ) {
 
-                unlink($rutaNuevaImagen);
+                if (!@unlink($rutaNuevaImagen)) {
+                    error_log("No se pudo retirar la imagen de una operación rechazada.");
+                }
 
             }
 

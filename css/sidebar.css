@@ -1,8 +1,8 @@
 @import url("paleta.css");
 
-/* ===================================
-   VARIABLES
-=================================== */
+/* Variables */
+
+
 
 :root {
     --sidebar-width: 260px;
@@ -25,9 +25,9 @@ body {
 }
 
 
-/* ===================================
-   BARRA LATERAL
-=================================== */
+/* Barra lateral */
+
+
 
 .admin-sidebar {
     position: fixed;
@@ -52,9 +52,9 @@ body {
 }
 
 
-/* ===================================
-   MARCA
-=================================== */
+/* Marca */
+
+
 
 .sidebar-brand {
     display: flex;
@@ -106,9 +106,9 @@ body {
 }
 
 
-/* ===================================
-   DIVISORES
-=================================== */
+/* Divisores */
+
+
 
 .sidebar-divider {
     height: 1px;
@@ -118,9 +118,9 @@ body {
 }
 
 
-/* ===================================
-   MENÚ
-=================================== */
+/* Menú */
+
+
 
 .sidebar-menu {
     flex: 1;
@@ -153,9 +153,9 @@ body {
 }
 
 
-/* ===================================
-   OPCIONES DEL MENÚ
-=================================== */
+/* Opciones del menú */
+
+
 
 .menu-link {
     position: relative;
@@ -212,7 +212,7 @@ body {
 }
 
 
-/* Eliminar completamente la línea lateral */
+
 
 .admin-sidebar .menu-link.active::before,
 .admin-sidebar .menu-link.active::after {
@@ -221,9 +221,9 @@ body {
 }
 
 
-/* ===================================
-   PERFIL ADMINISTRADOR
-=================================== */
+/* Perfil administrador */
+
+
 
 .sidebar-footer {
     margin-top: auto;
@@ -275,9 +275,9 @@ body {
 }
 
 
-/* ===================================
-   CONTENIDO PRINCIPAL
-=================================== */
+/* Contenido principal */
+
+
 
 .admin-content {
     margin-left: var(--sidebar-width);
@@ -288,9 +288,9 @@ body {
 }
 
 
-/* ===================================
-   BARRA SUPERIOR
-=================================== */
+/* Barra superior */
+
+
 
 .admin-topbar {
     position: sticky;
@@ -337,9 +337,9 @@ body {
 }
 
 
-/* ===================================
-   CONTENIDO DE LAS PÁGINAS
-=================================== */
+/* Contenido de las páginas */
+
+
 
 .admin-main {
     padding: 32px;
@@ -386,9 +386,9 @@ body {
 }
 
 
-/* ===================================
-   OVERLAY
-=================================== */
+/* Overlay */
+
+
 
 .sidebar-overlay {
     display: none;
@@ -401,15 +401,40 @@ body {
     z-index: 1025;
 }
 
+.sidebar-abrir,
+.sidebar-cerrar {
+    display: none;
+}
 
-/* ===================================
-   RESPONSIVE
-=================================== */
+
+/* Responsive */
+
+
 
 @media (max-width: 768px) {
 
     .admin-sidebar {
         transform: translateX(-100%);
+        visibility: hidden;
+    }
+
+    .sidebar-abrir,
+    .sidebar-cerrar {
+        display: block;
+        padding: 8px 12px;
+        border: 1px solid var(--it-border);
+        border-radius: 8px;
+        background: var(--it-surface);
+        color: var(--it-primary);
+    }
+
+    .sidebar-abrir {
+        margin: 12px 16px;
+    }
+
+    .sidebar-cerrar {
+        align-self: flex-end;
+        margin-bottom: 12px;
     }
 
     .admin-content {
@@ -418,6 +443,7 @@ body {
 
     body.sidebar-open .admin-sidebar {
         transform: translateX(0);
+        visibility: visible;
     }
 
     body.sidebar-open .sidebar-overlay {

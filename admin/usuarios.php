@@ -1,8 +1,11 @@
 <?php
 require_once __DIR__ . "/../middlewares/protegerAdmin.php";
+require_once __DIR__ . "/../middlewares/protegerCsrfAdmin.php";
 require_once __DIR__ . "/../config/db.php";
 
-// Ejecutar controladores
+exigirOperacionPost(["btnInsertar", "btnModificar", "btnEliminar", "btnCambiarEstado"]);
+
+
 ob_start();
 
 include __DIR__ . "/../controllers/usuarios/registrarUsuario.php";
@@ -46,20 +49,26 @@ try {
     </div>';
 }
 
-// Consultar usuarios
-$sql = $conexion->query(
-    "SELECT userId, email, role, loginStatus, registerDate
-     FROM users
-     ORDER BY userId DESC"
-);
+try {
+    // Consultar usuarios
+    $sql = $conexion->query(
+        "SELECT userId, email, role, loginStatus, registerDate
+         FROM users
+         ORDER BY userId DESC"
+    );
 
-$usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
+    $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    responderError(503, "No se pudo cargar el listado. Inténtelo nuevamente.");
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
+    <link rel="icon" href="../favicon.ico" type="image/x-icon">
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,19 +81,18 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <link rel="stylesheet" href="../css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="../css/usuarios.css?v=2.0">
     <link rel="stylesheet" href="../css/crud.css?v=2.0">
 
 </head>
 
 <body>
 
-    <!-- BARRA LATERAL -->
+
     <?php require_once __DIR__ . "/sidebar.php"; ?>
 
     <div class="admin-content">
 
-        <!-- BARRA SUPERIOR -->
+
         <header class="admin-topbar">
 
             <div class="topbar-left">
@@ -95,18 +103,18 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
         </header>
 
-        <!-- CONTENIDO DEL MÓDULO -->
+
         <main class="admin-main">
 
-            <!-- Encabezado -->
+
             <div class="mb-4">
                 <h1>Gestión de usuarios</h1>
             </div>
 
-            <!-- TARJETAS DE ESTADÍSTICAS -->
+            <!-- Indicadores -->
             <div class="row g-3 mb-4">
 
-                <!-- Total de usuarios -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-total border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -124,7 +132,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
                     </div>
                 </div>
 
-                <!-- Administradores -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-admin border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -142,7 +150,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
                     </div>
                 </div>
 
-                <!-- Clientes -->
+
                 <div class="col-12 col-md-4">
                     <div class="card resumen-card resumen-cliente border-0 shadow-sm h-100">
                         <div class="card-body d-flex align-items-center justify-content-between">
@@ -162,10 +170,10 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
             </div>
 
-            <!-- Mensajes -->
+
             <?= $mensajes ?>
 
-            <!-- ENCABEZADO DE USUARIOS -->
+
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
 
                 <div>
@@ -178,7 +186,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
             </div>
 
-            <!-- TABLA DE USUARIOS -->
+            <!-- Lista de usuarios -->
             <div class="crud-card">
 
                 <div class="table-responsive">
@@ -221,12 +229,12 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                 <tr>
 
-                                    <!-- ID -->
+
                                     <td class="text-muted">
                                         #<?= $idUsuario ?>
                                     </td>
 
-                                    <!-- Correo electrónico -->
+
                                     <td>
                                         <div class="usuario-tabla-info">
                                             <span class="fw-semibold">
@@ -235,14 +243,14 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
                                         </div>
                                     </td>
 
-                                    <!-- Rol -->
+
                                     <td>
                                         <span class="rol-badge <?= $esAdmin ? 'rol-admin' : 'rol-cliente' ?>">
                                             <?= htmlspecialchars($datos->role) ?>
                                         </span>
                                     </td>
 
-                                    <!-- Estado -->
+
                                     <td>
                                         <span class="usuario-tabla-estado <?= $esActivo ? 'estado-activo' : 'estado-inactivo' ?>">
                                             <span class="estado-punto"></span>
@@ -251,15 +259,15 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                     </td>
 
-                                    <!-- Fecha de registro -->
+
                                     <td>
                                         <?= htmlspecialchars((string) $datos->registerDate) ?>
                                     </td>
 
-                                    <!-- Acciones -->
+
                                     <td>
                                         <div class="crud-acciones">
-                                            <!-- Editar -->
+
                                             <button type="button"
                                                 class="accion-btn accion-editar"
                                                 data-bs-toggle="modal"
@@ -270,14 +278,16 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
                                                 <i class="fa-solid fa-pen-to-square"></i>
                                             </button>
 
-                                            <!-- Habilitar / Deshabilitar -->
+
                                             <form method="POST"
                                                 class="d-inline"
                                                 onsubmit="return confirm('¿Desea cambiar el estado de este usuario?');">
+                                                <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                                                 <input type="hidden"
                                                     name="idUsuario"
                                                     value="<?= $idUsuario ?>">
+                                                <input type="hidden" name="estadoDeseado" value="<?= $esActivo ? "Deshabilitado" : "Habilitado" ?>">
 
                                                 <button type="submit"
                                                     class="accion-btn <?= $esActivo ? 'accion-deshabilitar' : 'accion-habilitar' ?>"
@@ -292,10 +302,11 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                                             </form>
 
-                                            <!-- Eliminar -->
+
                                             <form method="POST"
                                                 class="d-inline"
                                                 onsubmit="return confirm('¿Está seguro de eliminar este usuario?');">
+                                                <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                                                 <input type="hidden"
                                                     name="idUsuario"
@@ -335,7 +346,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
     </div>
 
 
-    <!-- MODAL REGISTRAR USUARIO -->
+    <!-- Registrar usuario -->
 
     <div class="modal fade"
         id="modalRegistrar"
@@ -348,6 +359,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
             <div class="modal-content">
 
                 <form method="POST">
+                    <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                     <div class="modal-header">
 
@@ -365,7 +377,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                     <div class="modal-body">
 
-                        <!-- Email -->
+
                         <div class="mb-3">
 
                             <label for="email" class="form-label">
@@ -381,7 +393,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         </div>
 
-                        <!-- Contraseña -->
+
                         <div class="mb-3">
 
                             <label for="password" class="form-label">
@@ -405,7 +417,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         </div>
 
-                        <!-- Rol -->
+
                         <div class="mb-3">
 
                             <label for="role" class="form-label">
@@ -465,7 +477,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
     </div>
 
 
-    <!-- MODALES PARA MODIFICAR USUARIOS -->
+    <!-- Editar usuarios -->
 
     <?php foreach ($usuarios as $datos) {
 
@@ -483,6 +495,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
                 <div class="modal-content">
 
                     <form method="POST">
+                        <input type="hidden" name="csrf_admin" value="<?= $tokenCsrfAdmin ?>">
 
                         <div class="modal-header">
 
@@ -503,12 +516,12 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                         <div class="modal-body">
 
-                            <!-- ID usuario -->
+
                             <input type="hidden"
                                 name="idUsuario"
                                 value="<?= $idUsuario ?>">
 
-                            <!-- Email -->
+
                             <div class="mb-3">
 
                                 <label class="form-label"
@@ -527,7 +540,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                             </div>
 
-                            <!-- Contraseña -->
+
                             <div class="mb-3">
 
                                 <label class="form-label"
@@ -552,7 +565,7 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
                             </div>
 
-                            <!-- Rol -->
+
                             <div class="mb-3">
 
                                 <label class="form-label"
@@ -618,10 +631,10 @@ $usuarios = $sql->fetchAll(PDO::FETCH_OBJ);
 
     <?php } ?>
 
-    <!-- Evitar reenvio -->
+
     <script src="../js/reenvio.js"></script>
 
-    <!-- Bootstrap JS -->
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 </body>

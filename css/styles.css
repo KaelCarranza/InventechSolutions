@@ -1,6 +1,6 @@
 @import url("paleta.css");
 
-/* PALETA DE COLORES INVENTECH */
+/* Paleta de colores inventech */
 :root {
     --primary: var(--it-primary);
     --primary-hover: var(--it-primary-hover);
@@ -16,7 +16,7 @@
     --border: var(--it-border);
 }
 
-/* CONFIGURACIÓN GENERAL */
+/* Configuración general */
 * {
     margin: 0;
     padding: 0;
@@ -35,7 +35,7 @@ body {
     padding: 20px;
 }
 
-/* CONTENEDOR DEL LOGIN Y REGISTRO */
+/* Contenedor del login y registro */
 .contenedor {
     background: var(--surface);
     padding: 40px;
@@ -48,7 +48,7 @@ body {
     box-shadow: 0 8px 30px rgba(23, 59, 48, 0.06);
 }
 
-/* TÍTULOS */
+/* Títulos */
 .contenedor h1 {
     color: var(--primary);
     font-size: 27px;
@@ -63,7 +63,7 @@ body {
     text-align: center;
 }
 
-/* FORMULARIOS */
+/* Formularios */
 .contenedor form {
     display: flex;
     flex-direction: column;
@@ -90,7 +90,7 @@ body {
     box-shadow: 0 0 0 3px var(--it-focus-shadow);
 }
 
-/* BOTONES */
+/* Botones */
 .contenedor button {
     padding: 14px;
 
@@ -111,7 +111,7 @@ body {
     background: var(--primary-hover);
 }
 
-/* ENLACES */
+/* Enlaces */
 .contenedor a {
     color: var(--primary);
     font-weight: bold;
@@ -122,7 +122,7 @@ body {
     color: var(--primary-hover);
 }
 
-/* MENSAJES */
+/* Mensajes */
 .contenedor p {
     color: var(--text-secondary);
     font-size: 14px;
@@ -131,7 +131,7 @@ body {
     line-height: 1.6;
 }
 
-/* RESPONSIVE */
+/* Responsive */
 @media (max-width: 480px) {
     .contenedor {
         padding: 28px 22px;
@@ -142,7 +142,7 @@ body {
     color: var(--it-danger);
 }
 
-/* LOGO */
+/* Logo */
 .login-logo {
     width: 58px;
     height: 58px;
@@ -160,7 +160,7 @@ body {
     font-size: 27px;
 }
 
-/* MENSAJE DE BIENVENIDA */
+/* Mensaje de bienvenida */
 .bienvenida {
     margin-top: -12px;
     margin-bottom: 25px;
@@ -169,7 +169,7 @@ body {
     font-size: 14px;
 }
 
-/* CAMPOS DEL FORMULARIO */
+/* Campos del formulario */
 .campo-formulario {
     display: flex;
     flex-direction: column;
@@ -186,7 +186,7 @@ body {
     padding: 14px;
 }
 
-/* MENSAJES DEL LOGIN */
+/* Mensajes del login */
 .mensaje {
     background: var(--it-danger-pale);
     color: var(--it-danger-text);
@@ -200,7 +200,7 @@ body {
     font-size: 13px;
 }
 
-/* BOTÓN INGRESAR */
+/* Botón ingresar */
 .contenedor button[type="submit"] {
     display: flex;
     align-items: center;
@@ -208,7 +208,7 @@ body {
     gap: 10px;
 }
 
-/* PIE DEL FORMULARIO */
+/* Pie del formulario */
 .login-footer {
     border-top: 1px solid var(--border);
 
@@ -218,7 +218,7 @@ body {
     text-align: center;
 }
 
-/* VOLVER A LA TIENDA */
+/* Volver a la tienda */
 .volver-tienda {
     display: flex;
     align-items: center;
@@ -236,14 +236,14 @@ body {
     color: var(--primary);
 }
 
-/* AYUDA DE LOS CAMPOS */
+/* Ayuda de los campos */
 .campo-ayuda {
     font-size: 12px;
     color: var(--text-secondary);
     line-height: 1.5;
 }
 
-/* CONTENEDOR DE CONTRASEÑA */
+/* Contenedor de contraseña */
 .password-contenedor {
     position: relative;
     display: flex;
@@ -257,7 +257,7 @@ body {
     padding-right: 45px;
 }
 
-/* BOTÓN MOSTRAR CONTRASEÑA */
+/* Botón mostrar contraseña */
 .contenedor .btn-password {
     position: absolute;
     right: 12px;

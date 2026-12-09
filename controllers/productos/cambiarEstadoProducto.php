@@ -1,5 +1,12 @@
 <?php
 
+if (realpath($_SERVER["SCRIPT_FILENAME"] ?? "") === __FILE__) {
+    http_response_code(404);
+    exit();
+}
+
+require_once __DIR__ . "/../bitacora/registrarActividad.php";
+
 if (
     $_SERVER["REQUEST_METHOD"] === "POST" &&
     !empty($_POST["btnCambiarEstado"])
@@ -11,19 +18,24 @@ if (
         FILTER_VALIDATE_INT
     );
 
+    $estadoDeseado = $_POST["estadoDeseado"] ?? null;
+
     if (!$idProducto || $idProducto < 1) {
 
         echo '<div class="alert alert-warning">
                 Producto inválido.
               </div>';
 
+    } elseif (!in_array($estadoDeseado, ["0", "1"], true)) {
+
+        echo '<div class="alert alert-warning">Estado solicitado inválido.</div>';
     } else {
 
         try {
 
             $conexion->beginTransaction();
 
-            // Consultar el estado actual
+
             $sql = $conexion->prepare("
                 SELECT Activo
                 FROM productos
@@ -45,10 +57,14 @@ if (
 
             }
 
-            // Determinar el nuevo estado
-            $nuevoEstado = (int) $producto["Activo"] === 1 ? 0 : 1;
+            $nuevoEstado = (int) $estadoDeseado;
+            if ((int) $producto["Activo"] === $nuevoEstado) {
+                $conexion->rollBack();
+                echo '<div class="alert alert-info">El producto ya tiene el estado solicitado.</div>';
+                return;
+            }
 
-            // Actualizar el estado
+
             $sql = $conexion->prepare("
                 UPDATE productos
                 SET Activo = :activo
@@ -60,6 +76,10 @@ if (
                 ":idProducto" => $idProducto
             ]);
 
+            registrarActividad(
+                $conexion, "Productos", $nuevoEstado === 1 ? "Activación" : "Desactivación",
+                $idProducto, $nuevoEstado === 1 ? "Producto activado." : "Producto desactivado."
+            );
             $conexion->commit();
 
             if ($nuevoEstado === 1) {

@@ -1,5 +1,13 @@
 <?php
 
+if (realpath($_SERVER["SCRIPT_FILENAME"] ?? "") === __FILE__) {
+    http_response_code(404);
+    exit();
+}
+
+require_once __DIR__ . "/../bitacora/registrarActividad.php";
+require_once __DIR__ . "/../../config/entrada.php";
+
 if (!empty($_POST["btnModificar"])) {
 
     $idCategoria = filter_input(
@@ -8,8 +16,8 @@ if (!empty($_POST["btnModificar"])) {
         FILTER_VALIDATE_INT
     );
 
-    $nombre = trim($_POST["Nombre"] ?? "");
-    $descripcion = trim($_POST["Descripcion"] ?? "");
+    $nombre = textoEntrada($_POST["Nombre"] ?? null);
+    $descripcion = textoEntrada($_POST["Descripcion"] ?? null);
 
     if (
         !$idCategoria ||
@@ -22,11 +30,21 @@ if (!empty($_POST["btnModificar"])) {
                 Todos los campos son obligatorios.
               </div>';
 
+    } elseif (mb_strlen($nombre) > 100 || mb_strlen($descripcion) > 255) {
+        echo '<div class="alert alert-warning">Revise la longitud: el nombre admite 100 caracteres y la descripción 255.</div>';
     } else {
 
         try {
+            $conexion->beginTransaction();
+            $consulta = $conexion->prepare("SELECT idCategoria FROM categorias WHERE idCategoria = ? FOR UPDATE");
+            $consulta->execute([$idCategoria]);
+            if (!$consulta->fetchColumn()) {
+                $conexion->rollBack();
+                echo '<div class="alert alert-warning">La categoría ya no existe. Vuelva al listado.</div>';
+                return;
+            }
 
-            // Verificar que no exista otra categoría con el mismo nombre
+
             $verificar = $conexion->prepare("
                 SELECT idCategoria
                 FROM categorias
@@ -40,6 +58,7 @@ if (!empty($_POST["btnModificar"])) {
             ]);
 
             if ($verificar->fetch()) {
+                $conexion->rollBack();
 
                 echo '<div class="alert alert-warning">
                         Ya existe una categoría con ese nombre.
@@ -59,12 +78,17 @@ if (!empty($_POST["btnModificar"])) {
                     ":descripcion" => $descripcion,
                     ":idCategoria" => $idCategoria
                 ])) {
-
-                    echo '<div class="alert alert-success">
-                            Categoría modificada correctamente.
-                          </div>';
+                    if ($sql->rowCount() > 0) {
+                        registrarActividad($conexion, "Categorías", "Modificación", $idCategoria, "Categoría modificada.");
+                        $mensaje = '<div class="alert alert-success">Categoría modificada correctamente.</div>';
+                    } else {
+                        $mensaje = '<div class="alert alert-info">No se realizaron cambios en la categoría.</div>';
+                    }
+                    $conexion->commit();
+                    echo $mensaje;
 
                 } else {
+                    $conexion->rollBack();
 
                     echo '<div class="alert alert-danger">
                             Error al modificar la categoría.
@@ -74,6 +98,9 @@ if (!empty($_POST["btnModificar"])) {
             }
 
         } catch (PDOException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
             error_log($e->getMessage());
 

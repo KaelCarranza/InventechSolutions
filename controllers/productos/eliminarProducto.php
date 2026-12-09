@@ -1,5 +1,12 @@
 <?php
 
+if (realpath($_SERVER["SCRIPT_FILENAME"] ?? "") === __FILE__) {
+    http_response_code(404);
+    exit();
+}
+
+require_once __DIR__ . "/../bitacora/registrarActividad.php";
+
 if (!empty($_POST["btnEliminar"])) {
 
     $idProducto = filter_input(
@@ -17,8 +24,9 @@ if (!empty($_POST["btnEliminar"])) {
     } else {
 
         try {
+            $conexion->beginTransaction();
 
-            // Verificar si el producto tiene pedidos asociados
+
             $verificar = $conexion->prepare("
                 SELECT COUNT(*)
                 FROM detallepedido
@@ -40,11 +48,11 @@ if (!empty($_POST["btnEliminar"])) {
 
             } else {
 
-                // Obtener la imagen del producto
+
                 $consulta = $conexion->prepare("
                     SELECT Imagen
                     FROM productos
-                    WHERE idProducto = :idProducto
+                    WHERE idProducto = :idProducto FOR UPDATE
                 ");
 
                 $consulta->execute([
@@ -61,7 +69,7 @@ if (!empty($_POST["btnEliminar"])) {
 
                 } else {
 
-                    // Eliminar producto
+
                     $sql = $conexion->prepare("
                         DELETE FROM productos
                         WHERE idProducto = :idProducto
@@ -72,8 +80,10 @@ if (!empty($_POST["btnEliminar"])) {
                     ]);
 
                     if ($resultado && $sql->rowCount() > 0) {
+                        registrarActividad($conexion, "Productos", "Eliminación", $idProducto, "Producto eliminado.");
+                        $conexion->commit();
 
-                        // Eliminar imagen después de eliminar el producto
+
                         if (!empty($producto["Imagen"])) {
 
                             $rutaImagen = dirname(__DIR__, 2)
@@ -96,6 +106,7 @@ if (!empty($_POST["btnEliminar"])) {
                               </div>';
 
                     } else {
+                        $conexion->rollBack();
 
                         echo '<div class="alert alert-danger">
                                 No se pudo eliminar el producto.
@@ -105,7 +116,13 @@ if (!empty($_POST["btnEliminar"])) {
                 }
             }
 
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
         } catch (PDOException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
             error_log($e->getMessage());
 

@@ -1,26 +1,12 @@
 function mostrarPassword() {
-
     const password = document.getElementById("password");
-    const icono = document.getElementById("iconPassword");
+    const mostrar = document.getElementById("iconPassword");
+    const ocultar = document.getElementById("iconPasswordOculto");
     const boton = document.querySelector(".btn-password");
+    const visible = password.type === "password";
 
-    if (password.type === "password") {
-
-        password.type = "text";
-
-        icono.classList.remove("fa-eye");
-        icono.classList.add("fa-eye-slash");
-
-        boton.setAttribute("aria-label", "Ocultar contraseña");
-
-    } else {
-
-        password.type = "password";
-
-        icono.classList.remove("fa-eye-slash");
-        icono.classList.add("fa-eye");
-
-        boton.setAttribute("aria-label", "Mostrar contraseña");
-
-    }
+    password.type = visible ? "text" : "password";
+    mostrar.hidden = visible;
+    ocultar.hidden = !visible;
+    boton.setAttribute("aria-label", visible ? "Ocultar contraseña" : "Mostrar contraseña");
 }

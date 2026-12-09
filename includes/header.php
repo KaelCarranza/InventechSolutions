@@ -1,20 +1,21 @@
 <?php
 
-// index.php ya inició la sesión.
-$logueado = isset($_SESSION["userId"]);
+// Cada página pública debe, ANTES de imprimir HTML:
+//   require_once auth/sesion.php; iniciarSesionInventech();
+//   require_once config/db.php;   $rolSesion = rolSesionActual($conexion);
+require_once __DIR__ . "/../auth/sesion.php";
+require_once __DIR__ . "/../controllers/carrito/carrito.php";
 
-$rol = $_SESSION["role"] ?? null;
-
-$esAdministrador = (
-    $logueado &&
-    $rol === "Administrador"
-);
+$rolSesion = $rolSesion ?? null;
+$logueado = $rolSesion !== null;
+$esAdministrador = $rolSesion === "Administrador";
+$cantidadCarrito = contarCarrito();
 
 ?>
 
 <header class="header">
 
-    <a href="index.php" class="marca">
+    <a href="<?= BASE_URL ?>index.php" class="marca">
 
         <div class="logo-icono">
             <i class="fa-solid fa-cube"></i>
@@ -29,21 +30,21 @@ $esAdministrador = (
 
     <nav class="nav">
 
-        <a href="index.php">
+        <a href="<?= BASE_URL ?>index.php">
             Inicio
         </a>
 
-        <a href="">
+        <a href="<?= BASE_URL ?>pages/productos.php">
             Productos
         </a>
 
-        <a href="">
+        <a href="#">
             Proformas
         </a>
 
         <?php if ($logueado): ?>
 
-            <a href="">
+            <a href="#">
                 Mis pedidos
             </a>
 
@@ -51,7 +52,7 @@ $esAdministrador = (
 
         <?php if ($esAdministrador): ?>
 
-            <a href="admin/usuarios.php"
+            <a href="<?= BASE_URL ?>admin/index.php"
                class="nav-admin">
                 <i class="fa-solid fa-user-shield"></i>
                 Administración
@@ -63,21 +64,30 @@ $esAdministrador = (
 
     <div class="header-acciones">
 
-        <a href="" class="carrito-icono">
+        <a href="<?= BASE_URL ?>pages/carrito.php"
+           class="carrito-icono"
+           aria-label="Carrito de compras (<?= $cantidadCarrito ?>)">
             <i class="fa-solid fa-cart-shopping"></i>
+
+            <?php if ($cantidadCarrito > 0): ?>
+                <span class="carrito-contador"><?= $cantidadCarrito ?></span>
+            <?php endif; ?>
         </a>
 
         <?php if (!$logueado): ?>
 
-            <a href="/inventechSolutions/auth/login.php" class="btn-login">
+            <a href="<?= BASE_URL ?>auth/login.php" class="btn-login">
                 Iniciar sesión
             </a>
 
         <?php else: ?>
 
-            <a href="/inventechSolutions/auth/logout.php" class="btn-logout">
-                Cerrar sesión
-            </a>
+            <form action="<?= BASE_URL ?>auth/logout.php" method="POST" class="form-logout">
+                <input type="hidden" name="csrf_auth" value="<?= tokenAutenticacion("logout") ?>">
+                <button type="submit" class="btn-logout">
+                    Cerrar sesión
+                </button>
+            </form>
 
         <?php endif; ?>
 

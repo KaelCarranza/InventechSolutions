@@ -1,20 +1,28 @@
 <?php
 
+if (realpath($_SERVER["SCRIPT_FILENAME"] ?? "") === __FILE__) {
+    http_response_code(404);
+    exit();
+}
+
+require_once __DIR__ . "/../bitacora/registrarActividad.php";
+require_once __DIR__ . "/../../config/entrada.php";
+
 if (!empty($_POST["btnInsertar"])) {
 
-    $sku = strtoupper(trim($_POST["sku"] ?? ""));
-    $producto = trim($_POST["producto"] ?? "");
-    $precio = $_POST["precio"] ?? "";
-    $descripcion = trim($_POST["descripcion"] ?? "");
+    $sku = strtoupper(textoEntrada($_POST["sku"] ?? null));
+    $producto = textoEntrada($_POST["producto"] ?? null);
+    $precio = textoEntrada($_POST["precio"] ?? null);
+    $descripcion = textoEntrada($_POST["descripcion"] ?? null);
 
-    // Recibir categoría
+
     $idCategoria = filter_input(
         INPUT_POST,
         "idCategoria",
         FILTER_VALIDATE_INT
     );
 
-    // Validar campos obligatorios
+    // Validar datos
     if (
         $sku === "" ||
         $producto === "" ||
@@ -28,19 +36,18 @@ if (!empty($_POST["btnInsertar"])) {
                 Todos los campos son obligatorios.
               </div>';
 
-    } elseif (strlen($sku) > 50) {
+    } elseif (mb_strlen($sku) > 50) {
 
         echo '<div class="alert alert-warning">
                 El SKU no puede superar los 50 caracteres.
               </div>';
 
-    } elseif (
-        !is_numeric($precio) ||
-        (float)$precio < 0
-    ) {
+    } elseif (mb_strlen($producto) > 150 || strlen($descripcion) > 65535) {
+        echo '<div class="alert alert-warning">El nombre admite hasta 150 caracteres y la descripción hasta 65 535 bytes.</div>';
+    } elseif (!precioEntradaValido($precio)) {
 
         echo '<div class="alert alert-warning">
-                El precio ingresado es inválido.
+                Indique un precio entre 0 y 99 999 999,99, con hasta dos decimales y sin notación científica.
               </div>';
 
     } elseif (
@@ -49,7 +56,7 @@ if (!empty($_POST["btnInsertar"])) {
     ) {
 
         echo '<div class="alert alert-warning">
-                Debes seleccionar una imagen válida.
+                Seleccione una imagen JPG, PNG o WEBP de hasta 2 MB.
               </div>';
 
     } else {
@@ -58,7 +65,7 @@ if (!empty($_POST["btnInsertar"])) {
 
         try {
 
-            // Verificar que el SKU no esté registrado
+            // Validar SKU
             $verificarSKU = $conexion->prepare("
                 SELECT idProducto
                 FROM productos
@@ -77,7 +84,7 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
-            // Verificar que la categoría exista
+
             $sqlCategoria = $conexion->prepare("
                 SELECT idCategoria
                 FROM categorias
@@ -96,10 +103,10 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
-            // Obtener imagen
+
             $archivo = $_FILES["imagen"];
 
-            // Tamaño máximo: 2 MB
+
             $maximo = 2 * 1024 * 1024;
 
             if ($archivo["size"] > $maximo) {
@@ -110,14 +117,14 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
-            // Formatos de imagen permitidos
+
             $permitidos = [
                 "image/jpeg" => "jpg",
                 "image/png"  => "png",
                 "image/webp" => "webp"
             ];
 
-            // Verificar el tipo real del archivo
+
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $mime = $finfo->file($archivo["tmp_name"]);
 
@@ -129,7 +136,7 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
-            // Verificar que realmente sea una imagen
+            // Validar la imagen
             if (@getimagesize($archivo["tmp_name"]) === false) {
 
                 throw new RuntimeException(
@@ -138,39 +145,39 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
-            // Obtener extensión
+
             $extension = $permitidos[$mime];
 
-            // Generar nombre aleatorio
+
             $nombreImagen = bin2hex(random_bytes(16))
                 . "." . $extension;
 
-            // Ruta física absoluta
+
             $directorio = dirname(__DIR__, 2)
                 . "/assets/img/productos/";
 
-            // Crear directorio si no existe
-            if (!is_dir($directorio)) {
 
-                mkdir($directorio, 0755, true);
-
+            if (!is_dir($directorio) && !@mkdir($directorio, 0755, true) && !is_dir($directorio)) {
+                error_log(error_get_last()["message"] ?? "No se pudo crear el directorio de imágenes.");
+                throw new RuntimeException("No se pudo guardar la imagen. Inténtelo nuevamente.");
             }
 
             $rutaDestino = $directorio . $nombreImagen;
 
-            // Guardar imagen en el servidor
-            if (!move_uploaded_file(
+
+            if (!@move_uploaded_file(
                 $archivo["tmp_name"],
                 $rutaDestino
             )) {
 
+                error_log(error_get_last()["message"] ?? "No se pudo escribir la imagen.");
                 throw new RuntimeException(
                     "No se pudo guardar la imagen."
                 );
 
             }
 
-            // Registrar producto con stock inicial de 0
+            // Registrar con stock inicial en cero
             $sql = $conexion->prepare("
                 INSERT INTO productos (
                     SKU,
@@ -196,6 +203,7 @@ if (!empty($_POST["btnInsertar"])) {
                 )
             ");
 
+            $conexion->beginTransaction();
             $resultado = $sql->execute([
                 ":sku" => $sku,
                 ":producto" => $producto,
@@ -213,20 +221,28 @@ if (!empty($_POST["btnInsertar"])) {
 
             }
 
+            registrarActividad($conexion, "Productos", "Registro", (int) $conexion->lastInsertId(), "Producto registrado.");
+            $conexion->commit();
+
             echo '<div class="alert alert-success">
                     Producto registrado correctamente.
                     Las existencias deben gestionarse desde inventario.
                   </div>';
 
         } catch (PDOException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
-            // Si falla MySQL, eliminar la imagen subida
+            // Retirar la imagen si falla el registro
             if (
                 $rutaDestino !== null &&
                 is_file($rutaDestino)
             ) {
 
-                unlink($rutaDestino);
+                if (!@unlink($rutaDestino)) {
+                    error_log("No se pudo retirar la imagen de una operación rechazada.");
+                }
 
             }
 
@@ -237,14 +253,19 @@ if (!empty($_POST["btnInsertar"])) {
                   </div>';
 
         } catch (RuntimeException $e) {
+            if ($conexion->inTransaction()) {
+                $conexion->rollBack();
+            }
 
-            // Eliminar la imagen si ocurre algún error
+
             if (
                 $rutaDestino !== null &&
                 is_file($rutaDestino)
             ) {
 
-                unlink($rutaDestino);
+                if (!@unlink($rutaDestino)) {
+                    error_log("No se pudo retirar la imagen de una operación rechazada.");
+                }
 
             }
 
