@@ -179,27 +179,6 @@ $productos = $sqlProductos->fetchAll(PDO::FETCH_ASSOC);
             <div><i class="fa-solid fa-list-check"></i><span><strong>Disponibilidad</strong><small>Consulta existencias</small></span></div>
             <div><i class="fa-solid fa-file-invoice"></i><span><strong>Compra y cotiza</strong><small>Organiza tus productos</small></span></div>
         </section>
-        <?php if (!empty($categorias)): ?>
-        <section class="inicio-seccion it-categories">
-            <div class="seccion-encabezado"><h2>Explora nuestras categorías</h2></div>
-            <div class="it-category-grid">
-            <?php foreach ($categorias as $categoria): ?>
-                <?php
-                $icono = 'fa-box';
-                $mapa = ['laptop|portátil|computadora' => 'fa-laptop', 'monitor|pantalla' => 'fa-desktop', 'gaming|consola' => 'fa-gamepad', 'componente|procesador|ram|memoria' => 'fa-microchip', 'teclado' => 'fa-keyboard', 'mouse|ratón' => 'fa-computer-mouse', 'audio|audífono' => 'fa-headphones', 'ssd|disco|almacenamiento' => 'fa-hard-drive', 'red|router' => 'fa-wifi'];
-                foreach ($mapa as $patron => $clase) { if (preg_match('/'.$patron.'/iu', $categoria['Nombre'])) { $icono = $clase; break; } }
-                ?>
-                <a class="it-category" href="<?= BASE_URL ?>pages/productos.php?categoria=<?= (int) $categoria["idCategoria"] ?>">
-                    <i class="fa-solid <?= $icono ?>"></i>
-                    <span>
-                        <strong><?= escapar($categoria["Nombre"]) ?></strong>
-                        <small><?= (int) $categoria["totalProductos"] ?> productos</small>
-                    </span>
-                </a>
-            <?php endforeach; ?>
-            </div>
-        </section>
-        <?php endif; ?>
 
         <!-- ===================================
              ÚLTIMOS PRODUCTOS

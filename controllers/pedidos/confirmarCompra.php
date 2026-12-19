@@ -98,6 +98,12 @@ try {
     $resultado = ["warning", $e->getMessage()];
 } catch (PDOException $e) {
     error_log($e->getMessage());
+    if (in_array($e->getCode(), ["42S22", "42S02"], true)) {
+        $resultado = ["warning", "La base de datos necesita aplicar la actualización de pedidos. Consulte la instalación antes de continuar."];
+    }
+} catch (LogicException $e) {
+    error_log($e->getMessage());
+    $resultado = ["warning", "No se pudo completar la operación en este momento."];
 } finally {
     if ($conexion->inTransaction()) {
         $conexion->rollBack();
